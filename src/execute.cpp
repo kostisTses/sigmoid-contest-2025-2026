@@ -1,4 +1,5 @@
 #include <hardware.h>
+#include <variant>
 #include <plan.h>
 #include <table.h>
 
