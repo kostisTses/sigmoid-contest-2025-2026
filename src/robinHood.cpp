@@ -30,7 +30,7 @@ public:
         }
     }
     V* find(const K& key) {
-        size_t index = hash(key)
+        size_t index = hash(key);
         size_t current_psl = 0;
         while (!table[index].empty && current_psl <= table[index].psl) {
             if (table[index].key == key) return &table[index].value;
