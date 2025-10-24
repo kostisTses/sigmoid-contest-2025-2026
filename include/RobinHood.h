@@ -1,20 +1,27 @@
 #include <iostream>
 #include <vector>
 #include <functional>
+#include <utility>
 
 template <typename K, typename V>
 class RobinHood {
 public:
-    RobinHood(size_t initial_size = 8) : capacity(initial_size), size(0), table(initial_size) {}
+    RobinHood(size_t initial_size = 16) : capacity(initial_size), size(0), table(initial_size) {}
 
-    void insert(K& key, V& value) {
-        if (size == capacity) rehash() ;
+    void insert(const K& key,const V& value) {
+
+        V* existing = find(key);
+        if (existing) {
+            *existing = value;  // Overwrite existing value
+            return;
+        }
         
+        if (size == capacity) rehash();
+
         size_t index = hash(key);
         Entry new_entry{key, value, false, 0};
 
-        while (true){
-
+        while (true) {
             if (table[index].empty) {
                 table[index] = new_entry;
                 size++;
@@ -39,6 +46,12 @@ public:
         }
         return nullptr;
     }
+    
+    void emplace(const K& key, const V& value) {
+        insert(key, value);
+    }
+
+    V* end() {return nullptr;}
 
 private:
     struct Entry {
@@ -56,12 +69,10 @@ private:
 
     void rehash() {
         size_t new_capacity = capacity * 2;
-        std::vector<Entry> new_table(new_capacity);
+        std::vector<Entry> old_table = table;
         size_t old_capacity = capacity;
         
-        std::vector<Entry> old_table = table;
-        
-        table = new_table;
+        table = std::vector<Entry>(new_capacity);
         capacity = new_capacity;
         size = 0;  
         
@@ -71,5 +82,4 @@ private:
             }
         }
     }
-
 };
