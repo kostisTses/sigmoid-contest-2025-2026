@@ -6,51 +6,48 @@
 template <typename K, typename V>
 class RobinHood {
 public:
-    RobinHood(size_t initial_size = 16) : capacity(initial_size), size(0), table(initial_size) {}
+    RobinHood(size_t initial_size = 65536) : capacity(initial_size), size(0), table(initial_size) {}
 
     void insert(const K& key,const V& value) {
-
-        V* existing = find(key);
-        if (existing) {
-            *existing = value;  // Overwrite existing value
-            return;
-        }
-        
-        if (size == capacity) rehash();
+        if (static_cast<double>(size) / capacity >= max_load) rehash();
 
         size_t index = hash(key);
         Entry new_entry{key, value, false, 0};
 
         while (true) {
             if (table[index].empty) {
-                table[index] = new_entry;
+                table[index] = std::move(new_entry);
                 size++;
                 return;
             }
-            
+
+            if (table[index].key == new_entry.key){
+                table[index].value = std::move(new_entry.value);
+                return;
+            }
+
             if (new_entry.psl > table[index].psl) {
                 std::swap(new_entry, table[index]);
             }
 
-            index = (index + 1) % capacity;
+            index = (index + 1) & (capacity - 1);
             new_entry.psl++;
         }
     }
     V* find(const K& key) {
         size_t index = hash(key);
         size_t current_psl = 0;
-        while (!table[index].empty && current_psl <= table[index].psl) {
+        for (size_t i = 0 ; i < capacity ; i++){
+            if (table[index].empty || table[index].psl < current_psl) return nullptr;
+
             if (table[index].key == key) return &table[index].value;
-            index = (index + 1) % capacity;  
+
+            index = (index + 1) & (capacity - 1);
             current_psl++;
         }
         return nullptr;
     }
     
-    void emplace(const K& key, const V& value) {
-        insert(key, value);
-    }
-
     V* end() {return nullptr;}
 
 private:
@@ -64,12 +61,13 @@ private:
     size_t capacity;
     size_t size = 0;  
     std::vector<Entry> table;
+    double max_load = 0.7;
 
-    size_t hash(K key){return std::hash<K>{}(key) % capacity;}
+    size_t hash(K key){return std::hash<K>{}(key) & (capacity - 1);}
 
     void rehash() {
         size_t new_capacity = capacity * 2;
-        std::vector<Entry> old_table = table;
+        std::vector<Entry> old_table = std::move(table);
         size_t old_capacity = capacity;
         
         table = std::vector<Entry>(new_capacity);
@@ -78,8 +76,8 @@ private:
         
         for (size_t i = 0; i < old_capacity; i++) {
             if (!old_table[i].empty) {
-                insert(old_table[i].key, old_table[i].value);
+                insert(std::move(old_table[i].key), std::move(old_table[i].value));
             }
         }
     }
-};
+}; 
