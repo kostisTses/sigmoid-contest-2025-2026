@@ -6,7 +6,7 @@
 template <typename K, typename V>
 class Cuckoo {
 public:
-    Cuckoo(size_t initial_size = 32) : capacity(initial_size), size(0), T0(initial_size), T1(initial_size) {}
+    Cuckoo(size_t initial_size = 32) : capacity(initial_size), size0(0), size1(0) T0(initial_size), T1(initial_size) {}
 
     void insert(const K& key,const V& value, int on_table = 0, size_t depth = 0) {
         if (depth > MAX_SWITCHES) {
@@ -22,7 +22,7 @@ public:
             if (T0[index].empty){
                 T0[index] = current_entry;
                 T0[index].empty = false;
-                size++;
+                size0++;
                 return;
             } else {
                 std::swap(current_entry, T0[index]);
@@ -33,7 +33,7 @@ public:
             if (T1[index].empty){
                 T1[index] = current_entry;
                 T1[index].empty = false;
-                size++;
+                size1++;
                 return;
             } else {
                 std::swap(current_entry, T1[index]);
@@ -63,7 +63,8 @@ private:
     };
 
     size_t capacity;
-    size_t size = 0;  
+    size_t size0 = 0;  
+    size_t size1 = 0;  
     std::vector<Entry> T0;
     std::vector<Entry> T1;
     size_t MAX_SWITCHES = 100;
@@ -84,7 +85,8 @@ private:
         T0 = std::vector<Entry>(new_capacity);
         T1 = std::vector<Entry>(new_capacity);
         capacity = new_capacity;
-        size = 0;  
+        size0 = 0;  
+        size1 = 0;  
         
         for (auto& entry : old_T0){
             if (!entry.empty){
