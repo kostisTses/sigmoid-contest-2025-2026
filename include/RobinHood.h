@@ -58,16 +58,11 @@ private:
     std::vector<Entry> table;
     double max_load = 0.8;
 
-    inline size_t hash(const K& key) const {
-        size_t h = std::hash<K>{}(key);
-        // Fibonacci hashing
-        h ^= h >> 33;
-        h *= 0xff51afd7ed558ccdULL;
-        h ^= h >> 33;
-        h *= 0xc4ceb9fe1a85ec53ULL;
-        h ^= h >> 33;
-        return h & (capacity - 1);
-    }
+inline size_t hash(const K& key) const {
+    size_t h = std::hash<K>{}(key);
+    h *= 0x9e3779b97f4a7c15ULL;
+    return h & (capacity - 1);
+}
 
     void rehash() {
         size_t new_capacity = capacity * 2;
