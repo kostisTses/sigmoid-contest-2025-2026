@@ -6,7 +6,7 @@
 template <typename K, typename V>
 class RobinHood {
 public:
-    RobinHood(size_t initial_size = 65536) : capacity(initial_size), size(0), table(initial_size) {}
+    RobinHood(size_t initial_size = 32) : capacity(initial_size), size(0), table(initial_size) {}
 
     void insert(const K& key,const V& value) {
         if (static_cast<double>(size) / capacity >= max_load) rehash();
@@ -18,11 +18,6 @@ public:
             if (table[index].empty) {
                 table[index] = std::move(new_entry);
                 size++;
-                return;
-            }
-
-            if (table[index].key == new_entry.key){
-                table[index].value = std::move(new_entry.value);
                 return;
             }
 
@@ -61,9 +56,18 @@ private:
     size_t capacity;
     size_t size = 0;  
     std::vector<Entry> table;
-    double max_load = 0.7;
+    double max_load = 0.8;
 
-    size_t hash(K key){return std::hash<K>{}(key) & (capacity - 1);}
+    inline size_t hash(const K& key) const {
+        size_t h = std::hash<K>{}(key);
+        // Fibonacci hashing
+        h ^= h >> 33;
+        h *= 0xff51afd7ed558ccdULL;
+        h ^= h >> 33;
+        h *= 0xc4ceb9fe1a85ec53ULL;
+        h ^= h >> 33;
+        return h & (capacity - 1);
+    }
 
     void rehash() {
         size_t new_capacity = capacity * 2;
