@@ -3,6 +3,7 @@
 #include <plan.h>
 #include <table.h>
 #include <RobinHood.h>
+#include <Cuckoo.h>
 
 namespace Contest {
 
@@ -22,7 +23,8 @@ struct JoinAlgorithm {
     auto run() {
         namespace views = ranges::views;
         //std::unordered_map<T, std::vector<size_t>> hash_table;
-        RobinHood<T , std::vector<size_t>> hash_table;
+        // RobinHood<T , std::vector<size_t>> hash_table;
+        Cuckoo<T , std::vector<size_t>> hash_table;
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
                 std::visit(
