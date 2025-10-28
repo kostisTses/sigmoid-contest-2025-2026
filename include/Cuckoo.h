@@ -6,14 +6,24 @@
 template <typename K, typename V>
 class Cuckoo {
 public:
-    Cuckoo(size_t initial_size = 32) : capacity(initial_size), size0(0), size1(0) T0(initial_size), T1(initial_size) {}
+    Cuckoo(size_t initial_size = 32) : capacity(initial_size), size0(0), size1(0) ,T0(initial_size), T1(initial_size) , MAX_SWITCHES(static_cast<size_t>(10 * std::log2(initial_size))) {}
 
     void insert(const K& key,const V& value, int on_table = 0, size_t depth = 0) {
+        
+        
+        if (static_cast<double> (size0 + size1 + 1) / (2 * capacity) > max_load ) {
+            rehash();
+            insert(key, value); // resume on the larger tables
+            return;
+        }
+
         if (depth > MAX_SWITCHES) {
             rehash();
             insert(key, value); // resume
             return;
         }
+
+        
 
         Entry current_entry{key, value, false};
 
@@ -67,7 +77,8 @@ private:
     size_t size1 = 0;  
     std::vector<Entry> T0;
     std::vector<Entry> T1;
-    size_t MAX_SWITCHES = 100;
+    size_t MAX_SWITCHES;
+    double max_load = 0.5;
 
     size_t h0(const K& key) const {
         return std::hash<K>{}(key) & (capacity - 1);
@@ -85,6 +96,7 @@ private:
         T0 = std::vector<Entry>(new_capacity);
         T1 = std::vector<Entry>(new_capacity);
         capacity = new_capacity;
+        MAX_SWITCHES = 10 * std::log2(capacity);
         size0 = 0;  
         size1 = 0;  
         

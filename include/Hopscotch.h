@@ -25,7 +25,7 @@ class Hopscotch{
     size_t capacity;
     size_t size = 0;  
     std::vector<Entry> table;
-    double max_load = 0.5;
+    double max_load = 0.8;
     size_t H;
 
     size_t hash(K key){return std::hash<K>{}(key) & (capacity - 1);}
