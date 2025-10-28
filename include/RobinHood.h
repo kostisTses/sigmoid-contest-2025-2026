@@ -75,7 +75,7 @@ inline size_t hash(const K& key) const {
         
         for (size_t i = 0; i < old_capacity; i++) {
             if (!old_table[i].empty) {
-                insert(std::move(old_table[i].key), std::move(old_table[i].value));
+                insert(old_table[i].key, old_table[i].value);
             }
         }
     }

@@ -2,24 +2,24 @@
 #include <vector>
 #include <functional>
 #include <utility>
+#include <cmath>
 
 template <typename K, typename V>
 class Cuckoo {
 public:
-    Cuckoo(size_t initial_size = 32) : capacity(initial_size), size0(0), size1(0) ,T0(initial_size), T1(initial_size) , MAX_SWITCHES(static_cast<size_t>(10 * std::log2(initial_size))) {}
+    Cuckoo(size_t initial_size = 32) : capacity(initial_size), size0(0), size1(0) ,T0(initial_size), T1(initial_size) , MAX_SWITCHES(100 * std::log2(capacity)) {}
 
     void insert(const K& key,const V& value, int on_table = 0, size_t depth = 0) {
         
-        
-        if (static_cast<double> (size0 + size1 + 1) / (2 * capacity) > max_load ) {
+        if (static_cast<double> (size0) / (capacity) > max_load || static_cast<double> (size1) / (capacity) > max_load ) {
             rehash();
-            insert(key, value); // resume on the larger tables
+            insert(key, value , 0 , 0); // resume on the larger tables
             return;
         }
 
-        if (depth > MAX_SWITCHES) {
+        if (depth > MAX_SWITCHES){
             rehash();
-            insert(key, value); // resume
+            insert(key, value , 0 , 0); // resume
             return;
         }
 
@@ -78,10 +78,12 @@ private:
     std::vector<Entry> T0;
     std::vector<Entry> T1;
     size_t MAX_SWITCHES;
-    double max_load = 0.5;
+    double max_load = 0.7;
 
     size_t h0(const K& key) const {
-        return std::hash<K>{}(key) & (capacity - 1);
+        size_t hash = std::hash<K>{}(key);
+        hash ^= (hash >> 16);
+        return hash & (capacity - 1);
     }
 
     size_t h1(const K& key) const {
@@ -96,10 +98,10 @@ private:
         T0 = std::vector<Entry>(new_capacity);
         T1 = std::vector<Entry>(new_capacity);
         capacity = new_capacity;
-        MAX_SWITCHES = 10 * std::log2(capacity);
         size0 = 0;  
         size1 = 0;  
-        
+        MAX_SWITCHES = 100 * std::log2(capacity);
+
         for (auto& entry : old_T0){
             if (!entry.empty){
                 insert(entry.key, entry.value);
