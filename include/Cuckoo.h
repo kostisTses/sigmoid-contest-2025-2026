@@ -23,8 +23,6 @@ public:
             return;
         }
 
-        
-
         Entry current_entry{key, value, false};
 
         if (on_table == 0){

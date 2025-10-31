@@ -12,8 +12,7 @@ class Hopscotch{
         , max_load(0.8)
         , table(next_pow2(initial_size))
         , hop_info(next_pow2(initial_size), 0)
-        , H(static_cast<size_t>(std::log2(next_pow2(initial_size))))
-        , offset(64 - H) {}
+        , H(static_cast<size_t>(std::log2(next_pow2(initial_size)))){}
 
     void insert(const K& key,const V& value){
 
@@ -41,7 +40,7 @@ class Hopscotch{
         bool swapped;
         while(true){
             if ( ((emptySlot - homeBucket) % capacity) < H ) {
-                hop_info[homeBucket] = (1UL << (emptySlot - homeBucket)) | hop_info[homeBucket];
+                hop_info[homeBucket] = (1UL << ((emptySlot - homeBucket) % capacity)) | hop_info[homeBucket];
                 table[emptySlot] = new_entry;
                 size++;
                 return;
@@ -55,8 +54,8 @@ class Hopscotch{
 
                 if ((emptySlot - idealBucket_Y) % capacity < H){
                     std::swap(table[index] , table[emptySlot]);
-                    hop_info[idealBucket_Y] = (1UL << (emptySlot - idealBucket_Y)) | hop_info[idealBucket_Y];  //add new element to bitmap
-                    hop_info[idealBucket_Y] = ~(1UL << (index - idealBucket_Y)) & hop_info[idealBucket_Y];     //remove old element to bitmap
+                    hop_info[idealBucket_Y] = (1UL << ((emptySlot - idealBucket_Y) % capacity)) | hop_info[idealBucket_Y];  //add new element to bitmap
+                    hop_info[idealBucket_Y] = ~(1UL << ((index - idealBucket_Y) % capacity)) & hop_info[idealBucket_Y];     //remove old element to bitmap
                     emptySlot = index;
                     index = (emptySlot - (H - 1)) % capacity;
                     count = 0;
@@ -75,7 +74,22 @@ class Hopscotch{
         return (num & tmp) == tmp;          //1111 & 1111 = Full, but for example 1011 & 1111 != 1111 so not full 
     }
 
-    V* find(const K& key) {}
+    V* find(const K& key) {
+        size_t home = hash(key);
+        unsigned long tmp = 1UL;
+        size_t index = home;
+        size_t count = 0;
+
+        if (hop_info[home] == 0UL) return nullptr;
+
+        while (count < H){
+            if ((hop_info[home] & tmp) != 0 && table[index].key == key) return &table[index].value;
+            tmp = tmp << 1;
+            index = (index + 1) & (capacity - 1);
+            count++;
+        }
+        return nullptr;
+    }
 
     private:
 
@@ -92,7 +106,6 @@ class Hopscotch{
     std::vector<Entry> table;
     std::vector<unsigned long> hop_info;
     size_t H;
-    unsigned long offset;
 
     size_t hash(K key){return std::hash<K>{}(key) & (capacity - 1);}
 
