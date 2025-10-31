@@ -6,7 +6,7 @@
 template <typename K, typename V>
 class RobinHood {
 public:
-    RobinHood(size_t initial_size = 32) : capacity(initial_size), size(0), table(initial_size) {}
+    RobinHood(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size(0), table(next_pow2(initial_size)) {}
 
     void insert(const K& key,const V& value) {
         if (static_cast<double>(size) / capacity >= max_load) rehash();
@@ -79,4 +79,17 @@ inline size_t hash(const K& key) const {
             }
         }
     }
+
+    size_t next_pow2(size_t n) {
+        if (n == 0) return 1;
+        n--;
+        n |= n >> 1;
+        n |= n >> 2;
+        n |= n >> 4;
+        n |= n >> 8;
+        n |= n >> 16;
+        n |= n >> 32;
+        return n + 1;
+    }
+
 }; 
