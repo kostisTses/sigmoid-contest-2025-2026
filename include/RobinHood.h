@@ -9,6 +9,10 @@ public:
     RobinHood(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size(0), table(next_pow2(initial_size)) {}
 
     void insert(const K& key,const V& value) {
+
+        // if key already exists
+        if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
+
         if (static_cast<double>(size) / capacity >= max_load) rehash();
 
         size_t index = hash(key);
@@ -56,7 +60,7 @@ private:
     size_t capacity;
     size_t size = 0;  
     std::vector<Entry> table;
-    double max_load = 0.8;
+    double max_load = 0.75;
 
 inline size_t hash(const K& key) const {
     size_t h = std::hash<K>{}(key);

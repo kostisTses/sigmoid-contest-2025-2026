@@ -16,7 +16,10 @@ class Hopscotch{
 
     void insert(const K& key,const V& value){
 
-        if (static_cast<double>(size) / capacity >= max_load) rehash();
+        // if key already exists
+        if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
+
+        if (static_cast<double>(size) / capacity >= max_load) { rehash(); insert(key, value); return; }
 
         size_t index = hash(key);
         size_t homeBucket = index;
@@ -24,9 +27,9 @@ class Hopscotch{
 
         Entry new_entry{key , value , false};
 
-        if (full_bitmap(homeBucket)) rehash();
+        if (full_bitmap(hop_info[homeBucket])) { rehash(); insert(key, value); return;}
 
-        while(!table[index].empty){ index = (index + 1) & (capacity - 1); count++;}; //find empty slot with linear probing
+        while(!table[index].empty){ index = (index + 1) & (capacity - 1); count++;} //find empty slot with linear probing
 
         if (count < H){ //in the neighbourhood
             hop_info[homeBucket] = (1UL << count) | hop_info[homeBucket];
@@ -39,25 +42,25 @@ class Hopscotch{
         size_t idealBucket_Y;
         bool swapped;
         while(true){
-            if ( ((emptySlot - homeBucket) % capacity) < H ) {
-                hop_info[homeBucket] = (1UL << ((emptySlot - homeBucket) % capacity)) | hop_info[homeBucket];
+            if ( ((emptySlot - homeBucket) & (capacity - 1)) < H ) {
+                hop_info[homeBucket] = (1UL << (((emptySlot - homeBucket) & (capacity - 1)))) | hop_info[homeBucket];
                 table[emptySlot] = new_entry;
                 size++;
                 return;
             }
-            index = (emptySlot - (H - 1)) % capacity;
+            index = (emptySlot - (H - 1)) & (capacity - 1);
             count = 0;
             swapped = false;
             while (count < H - 1){  //from [j-(H-1) , j - 1]
 
                 idealBucket_Y = hash(table[index].key);
 
-                if ((emptySlot - idealBucket_Y) % capacity < H){
+                if (((emptySlot - idealBucket_Y) & (capacity - 1)) < H){
                     std::swap(table[index] , table[emptySlot]);
-                    hop_info[idealBucket_Y] = (1UL << ((emptySlot - idealBucket_Y) % capacity)) | hop_info[idealBucket_Y];  //add new element to bitmap
-                    hop_info[idealBucket_Y] = ~(1UL << ((index - idealBucket_Y) % capacity)) & hop_info[idealBucket_Y];     //remove old element to bitmap
+                    hop_info[idealBucket_Y] = (1UL << (((emptySlot - idealBucket_Y) & (capacity - 1)))) | hop_info[idealBucket_Y];  // add new element to bitmap
+                    hop_info[idealBucket_Y] = ~(1UL << (((index - idealBucket_Y) & (capacity - 1)))) & hop_info[idealBucket_Y];     // remove old element from bitmap
                     emptySlot = index;
-                    index = (emptySlot - (H - 1)) % capacity;
+                    index = (emptySlot - (H - 1)) & (capacity - 1);
                     count = 0;
                     swapped = true;
                     break;
@@ -65,13 +68,8 @@ class Hopscotch{
                 index = (index + 1) & (capacity - 1);
                 count++;
             }
-            if (!swapped) rehash();
+            if (!swapped) { rehash(); insert(key, value); return; }
         }           
-    }
-
-    bool full_bitmap (unsigned long num){
-        unsigned long tmp = (1UL << H) - 1; //e.g with H = 4,  1 = 00001 => 10000 => 01111
-        return (num & tmp) == tmp;          //1111 & 1111 = Full, but for example 1011 & 1111 != 1111 so not full 
     }
 
     V* find(const K& key) {
@@ -90,6 +88,13 @@ class Hopscotch{
         }
         return nullptr;
     }
+
+    bool full_bitmap (unsigned long num){
+        unsigned long tmp = (1UL << H) - 1; //e.g with H = 4,  1 = 00001 => 10000 => 01111
+        return (num & tmp) == tmp;          //1111 & 1111 = Full, but for example 1011 & 1111 != 1111 so not full 
+    }
+    
+    V* end() {return nullptr;}
 
     private:
 
@@ -116,6 +121,7 @@ class Hopscotch{
         
         table = std::vector<Entry>(new_capacity);
         capacity = new_capacity;
+        H = static_cast<size_t>(std::log2(next_pow2(new_capacity))); // update neighbourhood size
         size = 0;  
         hop_info.assign(new_capacity, 0UL);
         

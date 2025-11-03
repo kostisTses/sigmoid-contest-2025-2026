@@ -10,6 +10,9 @@ public:
     Cuckoo(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size0(0), size1(0) ,T0(next_pow2(initial_size)), T1(next_pow2(initial_size)) , MAX_SWITCHES(100 * std::log2(next_pow2(initial_size))) {}
 
     void insert(const K& key,const V& value, int on_table = 0, size_t depth = 0) { //recursive
+
+        // if key already exists
+        if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
             
         if (static_cast<double> (size0) / (capacity) > max_load || static_cast<double> (size1) / (capacity) > max_load ) {
             rehash();
