@@ -6,9 +6,9 @@
 template <typename K, typename V>
 class RobinHood {
 public:
-    RobinHood(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size(0), table(next_pow2(initial_size)) {}
+    RobinHood(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size(0), table(capacity) {}
 
-    void insert(const K& key,const V& value) {
+    void emplace(const K& key,const V& value) {
 
         // if key already exists
         if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
@@ -60,7 +60,7 @@ private:
     size_t capacity;
     size_t size = 0;  
     std::vector<Entry> table;
-    double max_load = 1;
+    //double max_load = 1;
 
 inline size_t hash(const K& key) const {
     size_t h = std::hash<K>{}(key);
@@ -85,15 +85,9 @@ inline size_t hash(const K& key) const {
     }
 
     size_t next_pow2(size_t n) {
-        if (n == 0) return 1;
-        n--;
-        n |= n >> 1;
-        n |= n >> 2;
-        n |= n >> 4;
-        n |= n >> 8;
-        n |= n >> 16;
-        n |= n >> 32;
-        return n + 1;
+        int power = 1;
+        while(power < n) power *= 2;
+        return power;
     }
 
 }; 

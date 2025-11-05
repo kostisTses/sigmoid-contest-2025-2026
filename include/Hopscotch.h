@@ -10,11 +10,11 @@ class Hopscotch{
         : capacity(next_pow2(initial_size))
         , size(0)
         , max_load(0.8)
-        , table(next_pow2(initial_size))
-        , hop_info(next_pow2(initial_size), 0)
-        , H(static_cast<size_t>(std::log2(next_pow2(initial_size)))){}
+        , table(capacity)
+        , hop_info(capacity, 0)
+        , H(static_cast<size_t>(std::log2(capacity))){}
 
-    void insert(const K& key,const V& value){
+    void emplace(const K& key,const V& value){
 
         // if key already exists
         if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
@@ -121,7 +121,7 @@ class Hopscotch{
         
         table = std::vector<Entry>(new_capacity);
         capacity = new_capacity;
-        H = static_cast<size_t>(std::log2(next_pow2(new_capacity))); // update neighbourhood size
+        H = static_cast<size_t>(std::log2(new_capacity));
         size = 0;  
         hop_info.assign(new_capacity, 0UL);
         
@@ -133,15 +133,8 @@ class Hopscotch{
     }
 
     size_t next_pow2(size_t n) {
-        if (n == 0) return 1;
-        n--;
-        n |= n >> 1;
-        n |= n >> 2;
-        n |= n >> 4;
-        n |= n >> 8;
-        n |= n >> 16;
-        n |= n >> 32;
-        return n + 1;
+        int power = 1;
+        while(power < n) power *= 2;
+        return power;
     }
-
 };

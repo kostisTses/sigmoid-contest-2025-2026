@@ -7,9 +7,9 @@
 template <typename K, typename V>
 class Cuckoo {
 public:
-    Cuckoo(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size0(0), size1(0) ,T0(next_pow2(initial_size)), T1(next_pow2(initial_size)) , MAX_SWITCHES(100 * std::log2(next_pow2(initial_size))) {}
+    Cuckoo(size_t initial_size = 32) : capacity(next_pow2(initial_size)), size0(0), size1(0) ,T0(capacity), T1(capacity) , MAX_SWITCHES(100 * std::log2(capacity)) {}
 
-    void insert(const K& key,const V& value, int on_table = 0, size_t depth = 0) { //recursive
+    void emplace(const K& key,const V& value, int on_table = 0, size_t depth = 0) { //recursive
 
         // if key already exists
         if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
@@ -118,14 +118,9 @@ private:
     }
 
     size_t next_pow2(size_t n) {
-        if (n == 0) return 1;
-        n--;
-        n |= n >> 1;
-        n |= n >> 2;
-        n |= n >> 4;
-        n |= n >> 8;
-        n |= n >> 16;
-        n |= n >> 32;
-        return n + 1;
+        int power = 1;
+        while(power < n) power *= 2;
+        return power;
     }
+
 }; 
