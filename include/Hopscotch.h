@@ -19,7 +19,7 @@ class Hopscotch{
         // if key already exists
         if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
 
-        if (static_cast<double>(size) / capacity >= max_load) { rehash(); insert(key, value); return; }
+        if (static_cast<double>(size) / capacity >= max_load) { rehash(); emplace(key, value); return; }
 
         size_t index = hash(key);
         size_t homeBucket = index;
@@ -27,7 +27,7 @@ class Hopscotch{
 
         Entry new_entry{key , value , false};
 
-        if (full_bitmap(hop_info[homeBucket])) { rehash(); insert(key, value); return;}
+        if (full_bitmap(hop_info[homeBucket])) { rehash(); emplace(key, value); return;}
 
         while(!table[index].empty){ index = (index + 1) & (capacity - 1); count++;} //find empty slot with linear probing
 
@@ -68,7 +68,7 @@ class Hopscotch{
                 index = (index + 1) & (capacity - 1);
                 count++;
             }
-            if (!swapped) { rehash(); insert(key, value); return; }
+            if (!swapped) { rehash(); emplace(key, value); return; }
         }           
     }
 
@@ -127,7 +127,7 @@ class Hopscotch{
         
         for (size_t i = 0; i < old_capacity; i++) {
             if (!old_table[i].empty) {
-                insert(old_table[i].key, old_table[i].value);
+                emplace(old_table[i].key, old_table[i].value);
             }
         }
     }
