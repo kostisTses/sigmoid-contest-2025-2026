@@ -16,13 +16,13 @@ public:
             
         if (static_cast<double> (size0) / (capacity) > max_load || static_cast<double> (size1) / (capacity) > max_load ) {
             rehash();
-            insert(key, value , 0 , 0); // resume on the larger tables
+            emplace(key, value , 0 , 0); // resume on the larger tables
             return;
         }
 
         if (depth > MAX_SWITCHES){
             rehash();
-            insert(key, value , 0 , 0); // resume
+            emplace(key, value , 0 , 0); // resume
             return;
         }
 
@@ -37,7 +37,7 @@ public:
                 return;
             } else {
                 std::swap(current_entry, T0[index]);
-                insert(current_entry.key, current_entry.value, 1, depth + 1);
+                emplace(current_entry.key, current_entry.value, 1, depth + 1);
             }
         } else {
             size_t index = h1(key);
@@ -48,7 +48,7 @@ public:
                 return;
             } else {
                 std::swap(current_entry, T1[index]);
-                insert(current_entry.key, current_entry.value, 0, depth + 1);
+                emplace(current_entry.key, current_entry.value, 0, depth + 1);
             }
         }
     }
@@ -107,12 +107,12 @@ private:
 
         for (auto& entry : old_T0){
             if (!entry.empty){
-                insert(entry.key, entry.value);
+                emplace(entry.key, entry.value);
             }
         }
         for (auto& entry : old_T1){
             if (!entry.empty){
-                insert(entry.key, entry.value);
+                emplace(entry.key, entry.value);
             }
         }
     }
