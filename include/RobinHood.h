@@ -13,7 +13,7 @@ public:
         // if key already exists
         if (auto* existing = find(key); existing != nullptr) { *existing = value; return;}
 
-        //if (static_cast<double>(size) / capacity >= max_load) rehash();
+        // if (static_cast<double>(size) / capacity >= max_load) rehash();
 
         size_t index = hash(key);
         Entry new_entry{key, value, false, 0};
@@ -60,7 +60,7 @@ private:
     size_t capacity;
     size_t size = 0;  
     std::vector<Entry> table;
-    //double max_load = 1;
+    // double max_load = 1;
 
 inline size_t hash(const K& key) const {
     size_t h = std::hash<K>{}(key);
@@ -79,7 +79,7 @@ inline size_t hash(const K& key) const {
         
         for (size_t i = 0; i < old_capacity; i++) {
             if (!old_table[i].empty) {
-                insert(old_table[i].key, old_table[i].value);
+                emplace(old_table[i].key, old_table[i].value);
             }
         }
     }

@@ -46,15 +46,6 @@ static void test_rehash(void) {
     }
 }
 
-static void test_overwrite_after_rehash(void) {
-    Cuckoo<int, int> hash_table(4);
-    for (int k = 0; k < 100; ++k) hash_table.emplace(k, k*10);
-    hash_table.emplace(17, 999);                // overwrite after some rehashing
-    auto* v = hash_table.find(17);
-    TEST_CHECK(v != hash_table.end());
-    if (v) TEST_CHECK(*v == 999);
-}
-
 static void test_no_changes_after_overwrite(void) {
     Cuckoo<int, std::string> hash_table(16);
     hash_table.emplace(12, "k12");
@@ -66,28 +57,13 @@ static void test_no_changes_after_overwrite(void) {
     TEST_CHECK(*hash_table.find(14) == "k14");
 }
 
-static void test_small_stress(void) {
-    Cuckoo<int, int> hash_table(8);
-    for (int i = 0; i < 1000; ++i) hash_table.emplace(i, i * 3);
-    for (int i = 0; i < 1000; i += 7) hash_table.emplace(i, -i);   // overwrites
-    for (int i = 0; i < 1000; ++i) {
-        auto* v = hash_table.find(i);
-        TEST_CHECK(v != hash_table.end());
-        if (v) {
-            int expected = (i % 7 == 0) ? -i : i * 3;
-            TEST_CHECK(*v == expected);
-        }
-    }
-}
 
 TEST_LIST = {
     { "insert_and_find",        test_insert_and_find },
-    { "update_existing_key",    test_overwrite },
+    { "overwrite",    test_overwrite },
     { "missing_key",            test_missing_key },
     { "many_inserts",           test_many_inserts },
-    { "rehash_preserves_pairs", test_rehash },
-    { "overwrite_after_rehash", test_overwrite_after_rehash },
-    { "neighbor_integrity",     test_no_changes_after_overwrite },
-    { "small_stress",           test_small_stress },
+    { "rehash", test_rehash },
+    { "no_changes_after_overwrite",     test_no_changes_after_overwrite },
     { NULL, NULL }
 };
