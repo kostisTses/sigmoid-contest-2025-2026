@@ -66,29 +66,7 @@ static void test_few_inserts_all_readable(void) {
     TEST_CHECK(hash_table.find(3) && *hash_table.find(3) == "c");
     hash_table.emplace(2, "B");
     TEST_CHECK(hash_table.find(2) && *hash_table.find(2) == "B");
-}
-
-static void test_rehash_detected_via_timeout(void) {
-    using namespace std::chrono_literals;
-    auto task = std::async(std::launch::async, [] {
-        RobinHood<int, int> hash_table(4);
-        hash_table.emplace(1, 10);
-        hash_table.emplace(2, 20);
-        hash_table.emplace(3, 30);
-        hash_table.emplace(4, 40);
-        hash_table.emplace(5, 50);
-        return true;
-    });
-
-    // if rehash is disabled, it will hang
-    auto status = task.wait_for(1s); 
-    TEST_CHECK_(status == std::future_status::ready,
-                "Rehash disabled");
-    if (status == std::future_status::ready) {
-        TEST_CHECK(task.get()); 
-    }
-}
- */
+} */
 
 
 TEST_LIST = {
@@ -97,7 +75,6 @@ TEST_LIST = {
     { "missing_key_returns_nullptr",     test_missing_key_returns_nullptr },
     { "no_changes_after_overwrite",      test_no_changes_after_overwrite },
     { "few_inserts_all_readable",        test_few_inserts_all_readable },
-/*     { "rehash", test_rehash },
-    { "rehash_detected_via_timeout", test_rehash_detected_via_timeout }, */
+/*  { "rehash", test_rehash }, */
     { NULL, NULL }
 };
