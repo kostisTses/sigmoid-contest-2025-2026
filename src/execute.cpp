@@ -5,10 +5,11 @@
 #include <RobinHood.h>
 #include <Cuckoo.h>
 #include <Hopscotch.h>
+#include <part1.h>
 
 namespace Contest {
 
-using ExecuteResult = std::vector<std::vector<Data>>;
+using ExecuteResult = std::vector<std::vector<value_t>>;
 
 ExecuteResult execute_impl(const Plan& plan, size_t node_idx);
 
@@ -29,93 +30,81 @@ struct JoinAlgorithm {
         //Hopscotch<T , std::vector<size_t>> hash_table;
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
-                std::visit(
-                    [&hash_table, idx = idx](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                                hash_table.emplace(key, std::vector<size_t>(1, idx));
-                            } else {
-                                //itr->second.push_back(idx);
-                                itr->push_back(idx);
-                            }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
-                        }
-                    },
-                    record[left_col]);
+                const auto& key_val = record[left_col];
+                if (key_val.type == VALUE_INT32) {
+                    int32_t key = key_val.data.var_int32;
+                    if (auto itr = hash_table.find(key); itr == hash_table.end()) {
+                        hash_table.emplace(key, std::vector<size_t>(1, idx));
+                    } else {
+                        /* itr->second.push_back(idx); */
+                        itr->push_back(idx);
+                    }
+                } else if (key_val.type != VALUE_NULL) {
+                    throw std::runtime_error("wrong type of field");
+                }
             }
             for (auto& right_record: right) {
-                std::visit(
-                    [&](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                                for (auto left_idx: *itr /* itr->second */ ) { 
-                                    auto&             left_record = left[left_idx];
-                                    std::vector<Data> new_record;
-                                    new_record.reserve(output_attrs.size());
-                                    for (auto [col_idx, _]: output_attrs) {
-                                        if (col_idx < left_record.size()) {
-                                            new_record.emplace_back(left_record[col_idx]);
-                                        } else {
-                                            new_record.emplace_back(
-                                                right_record[col_idx - left_record.size()]);
-                                        }
-                                    }
-                                    results.emplace_back(std::move(new_record));
+                const auto& key_val = right_record[right_col];
+                if (key_val.type == VALUE_INT32) {
+                    int32_t key = key_val.data.var_int32;
+                    if (auto itr = hash_table.find(key); itr != hash_table.end()) {
+                        for (auto left_idx: *itr /* itr->second */ ) { 
+                            auto&             left_record = left[left_idx];
+                            std::vector<value_t> new_record;
+                            new_record.reserve(output_attrs.size());
+                            for (auto [col_idx, _]: output_attrs) {
+                                if (col_idx < left_record.size()) {
+                                    new_record.emplace_back(left_record[col_idx]);
+                                } else {
+                                    new_record.emplace_back(
+                                        right_record[col_idx - left_record.size()]);
                                 }
                             }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
+                            results.emplace_back(std::move(new_record));
                         }
-                    },
-                    right_record[right_col]);
+                    }
+                } else if (key_val.type != VALUE_NULL) {
+                    throw std::runtime_error("wrong type of field");
+                }
             }
         } else {
             for (auto&& [idx, record]: right | views::enumerate) {
-                std::visit(
-                    [&hash_table, idx = idx](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                                hash_table.emplace(key, std::vector<size_t>(1, idx));
-                            } else {
-                                //itr->second.push_back(idx);
-                                itr->push_back(idx);
-                            }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
-                        }
-                    },
-                    record[right_col]);
+                const auto& key_val = record[right_col];
+                if (key_val.type == VALUE_INT32) {
+                    int32_t key = key_val.data.var_int32;
+                    if (auto itr = hash_table.find(key); itr == hash_table.end()) {
+                        hash_table.emplace(key, std::vector<size_t>(1, idx));
+                    } else {
+                        /* itr->second.push_back(idx); */
+                        itr->push_back(idx);
+                    }
+                } else if (key_val.type != VALUE_NULL) {
+                    throw std::runtime_error("wrong type of field");
+                }
             }
             for (auto& left_record: left) {
-                std::visit(
-                    [&](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                                for (auto right_idx: *itr /* itr->second */) {  
-                                    auto&             right_record = right[right_idx];
-                                    std::vector<Data> new_record;
-                                    new_record.reserve(output_attrs.size());
-                                    for (auto [col_idx, _]: output_attrs) {
-                                        if (col_idx < left_record.size()) {
-                                            new_record.emplace_back(left_record[col_idx]);
-                                        } else {
-                                            new_record.emplace_back(
-                                                right_record[col_idx - left_record.size()]);
-                                        }
-                                    }
-                                    results.emplace_back(std::move(new_record));
+                const auto& key_val = left_record[left_col];
+                if (key_val.type == VALUE_INT32) {
+                    int32_t key = key_val.data.var_int32;
+                    if (auto itr = hash_table.find(key); itr != hash_table.end()) {
+                        for (auto right_idx: *itr /* itr->second */) {  
+                            auto&             right_record = right[right_idx];
+                            std::vector<value_t> new_record;
+                            new_record.reserve(output_attrs.size());
+                            for (auto [col_idx, _]: output_attrs) {
+                                if (col_idx < left_record.size()) {
+                                    new_record.emplace_back(left_record[col_idx]);
+                                } else {
+                                    new_record.emplace_back(
+                                        right_record[col_idx - left_record.size()]);
                                 }
                             }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
+                            results.emplace_back(std::move(new_record));
                         }
-                    },
-                    left_record[left_col]);
+                    }
+                } else if (key_val.type != VALUE_NULL) {
+                    throw std::runtime_error("wrong type of field");
+                }
             }
         }
     }
@@ -132,7 +121,7 @@ ExecuteResult execute_hash_join(const Plan&          plan,
     auto&                          right_types = right_node.output_attrs;
     auto                           left        = execute_impl(plan, left_idx);
     auto                           right       = execute_impl(plan, right_idx);
-    std::vector<std::vector<Data>> results;
+    std::vector<std::vector<value_t>> results;
 
     JoinAlgorithm join_algorithm{.build_left = join.build_left,
         .left                                = left,
@@ -141,23 +130,9 @@ ExecuteResult execute_hash_join(const Plan&          plan,
         .left_col                            = join.left_attr,
         .right_col                           = join.right_attr,
         .output_attrs                        = output_attrs};
-    if (join.build_left) {
-        switch (std::get<1>(left_types[join.left_attr])) {
-        case DataType::INT32:   join_algorithm.run<int32_t>(); break;
-        case DataType::INT64:   join_algorithm.run<int64_t>(); break;
-        case DataType::FP64:    join_algorithm.run<double>(); break;
-        case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
-        }
-    } else {
-        switch (std::get<1>(right_types[join.right_attr])) {
-        case DataType::INT32:   join_algorithm.run<int32_t>(); break;
-        case DataType::INT64:   join_algorithm.run<int64_t>(); break;
-        case DataType::FP64:    join_algorithm.run<double>(); break;
-        case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
-        }
-    }
 
-    return results;
+        join_algorithm.run<int32_t>(); 
+        return results;
 }
 
 ExecuteResult execute_scan(const Plan&               plan,
@@ -165,7 +140,7 @@ ExecuteResult execute_scan(const Plan&               plan,
     const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
     auto                           table_id = scan.base_table_id;
     auto&                          input    = plan.inputs[table_id];
-    return Table::copy_scan(input, output_attrs);
+    return value_t_scan(input, table_id,output_attrs);
 }
 
 ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {

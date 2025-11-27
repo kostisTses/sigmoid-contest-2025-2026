@@ -1,7 +1,13 @@
 #include <iostream>
 #include <cstdint>
-#include <variant>
+#include <cstddef>
 #include <string>
+#include <vector>
+#include <common.h>
+#include <plan.h>
+#include <statement.h>
+#include <table.h>
+#include <inner_column.h>
 
 enum { 
     VALUE_NULL = 0,
@@ -10,74 +16,127 @@ enum {
 };
 
 
-struct varchar_idx{
+struct varchar_idx {
     std::uint64_t entry;
     
-    enum BitShifts {
-        SHIFT_TABLE_ID = 0,
-        SHIFT_COL_ID = 16,
-        SHIFT_PAGE_IDX = 32,
-        SHIFT_POSITION = 48
-    };
+    static constexpr uint64_t MASK_16 = 0xFFFF;
     
-    static constexpr uint64_t fullBit16 = (1U << 16) - 1; 
-    
-    // Constructor - default
     varchar_idx() : entry(0) {}
     
-    // Constructor - create from components
-    varchar_idx(uint16_t table_id, uint16_t col_id, uint16_t page_idx, uint16_t position) {
-        entry = (static_cast<uint64_t>(table_id) << SHIFT_TABLE_ID) |
-                (static_cast<uint64_t>(col_id) << SHIFT_COL_ID) |
-                (static_cast<uint64_t>(page_idx) << SHIFT_PAGE_IDX) |
-                (static_cast<uint64_t>(position) << SHIFT_POSITION);
+    varchar_idx(uint16_t table_id, uint16_t col_id, uint16_t page_idx, uint16_t row_in_page) {
+        entry = (static_cast<uint64_t>(table_id) << 0) |
+                (static_cast<uint64_t>(col_id) << 16) |
+                (static_cast<uint64_t>(page_idx) << 32) |
+                (static_cast<uint64_t>(row_in_page) << 48);
     }
     
-    // Setters
-    void set_table_id(uint16_t table_id) {
-        entry = (entry & ~(fullBit16 << SHIFT_TABLE_ID)) | 
-                (static_cast<uint64_t>(table_id) << SHIFT_TABLE_ID);
-    }
-    
-    void set_col_id(uint16_t col_id) {
-        entry = (entry & ~(fullBit16 << SHIFT_COL_ID)) | 
-                (static_cast<uint64_t>(col_id) << SHIFT_COL_ID);
-    }
-    
-    void set_page_idx(uint16_t page_idx) {
-        entry = (entry & ~(fullBit16 << SHIFT_PAGE_IDX)) | 
-                (static_cast<uint64_t>(page_idx) << SHIFT_PAGE_IDX);
-    }
-    
-    void set_position(uint16_t position) {
-        entry = (entry & ~(fullBit16 << SHIFT_POSITION)) | 
-                (static_cast<uint64_t>(position) << SHIFT_POSITION);
-    }
-    
-    // Getters
     uint16_t get_table_id() const {
-        return static_cast<uint16_t>((entry >> SHIFT_TABLE_ID) & fullBit16);
+        return static_cast<uint16_t>(entry & MASK_16);
     }
     
     uint16_t get_col_id() const {
-        return static_cast<uint16_t>((entry >> SHIFT_COL_ID) & fullBit16);
+        return static_cast<uint16_t>((entry >> 16) & MASK_16);
     }
     
     uint16_t get_page_idx() const {
-        return static_cast<uint16_t>((entry >> SHIFT_PAGE_IDX) & fullBit16);
+        return static_cast<uint16_t>((entry >> 32) & MASK_16);
     }
     
-    uint16_t get_position() const {
-        return static_cast<uint16_t>((entry >> SHIFT_POSITION) & fullBit16);
+    uint16_t get_row_in_page() const {
+        return static_cast<uint16_t>((entry >> 48) & MASK_16);
     }
 };
 
 
 
-struct value_t{
-    char type;
-    union var{
+struct value_t {
+    char type; // VALUE_NULL / VALUE_INT32 / VALUE_VARCHAR
+    union {
         std::int32_t var_int32;
-        varchar_idx var_varchar;
+        varchar_idx  var_varchar;
     } data;
+    
+    value_t() : type(VALUE_NULL), data{} {}
 };
+
+
+bool get_bitmap(const uint8_t* bitmap, uint16_t idx);
+
+std::vector<std::vector<value_t>> value_t_scan(const ColumnarTable& table,
+    uint16_t table_id,
+    const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
+    namespace views = ranges::views;
+    std::vector<std::vector<value_t>> results(table.num_rows,
+        std::vector<value_t>(output_attrs.size()));
+    std::vector<DataType> types(table.columns.size());
+    
+    auto task = [&](size_t begin, size_t end) {
+        for (size_t column_idx = begin; column_idx < end; ++column_idx) {
+            size_t in_col_idx = std::get<0>(output_attrs[column_idx]);
+            auto& column = table.columns[in_col_idx];
+            types[in_col_idx] = column.type;
+            size_t row_idx = 0;
+            uint16_t page_idx = 0;
+            for (auto* page:
+                column.pages | views::transform([](auto* page) { return page->data; })) {
+                switch (column.type) {
+                case DataType::INT32: {
+                    auto  num_rows   = *reinterpret_cast<uint16_t*>(page);
+                    auto* data_begin = reinterpret_cast<int32_t*>(page + 4);
+                    auto* bitmap =
+                        reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+                    uint16_t data_idx = 0;
+                    for (uint16_t i = 0; i < num_rows; ++i) {
+                        if (get_bitmap(bitmap, i)) {
+                            auto value = data_begin[data_idx++];
+                            if (row_idx >= table.num_rows) {
+                                throw std::runtime_error("row_idx");
+                            }
+                            results[row_idx][column_idx].type = VALUE_INT32;
+                            results[row_idx][column_idx].data.var_int32 = value;
+                            ++row_idx;
+                        } else {
+                            ++row_idx;
+                        }
+                    }
+                    break;
+                }
+                case DataType::VARCHAR: {
+                    auto num_rows = *reinterpret_cast<uint16_t*>(page);
+                    if (num_rows == 0xffff) {
+                        if (row_idx >= table.num_rows) {
+                            throw std::runtime_error("row_idx");
+                        }
+                        results[row_idx][column_idx].type = VALUE_VARCHAR;
+                        results[row_idx][column_idx].data.var_varchar = 
+                            varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
+                        ++row_idx;
+                    } else if (num_rows == 0xfffe) {
+                        //skip
+                    } else {
+                        auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+                        for (uint16_t i = 0; i < num_rows; ++i) {
+                            if (get_bitmap(bitmap, i)) {
+                                if (row_idx >= table.num_rows) {
+                                    throw std::runtime_error("row_idx");
+                                }
+                                results[row_idx][column_idx].type = VALUE_VARCHAR;
+                                results[row_idx][column_idx].data.var_varchar = 
+                                    varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, i);
+                                ++row_idx;
+                            } else {
+                                ++row_idx;
+                            }
+                        }
+                    }
+                    break;
+                }
+                }
+                page_idx++;
+            }
+        }
+    };
+    filter_tp.run(task, output_attrs.size());
+    return results;
+}
+
