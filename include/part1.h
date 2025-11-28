@@ -45,8 +45,8 @@ struct varchar_idx {
 struct value_t {
     char type; // VALUE_NULL / VALUE_INT32 / VALUE_VARCHAR
     union {
-        std::int32_t var_int32;
-        varchar_idx  var_varchar;
+        std::int32_t int32;
+        varchar_idx  str_idx;
     } data;
     
     value_t() : type(VALUE_NULL), data{} {}

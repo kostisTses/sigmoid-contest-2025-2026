@@ -24,20 +24,20 @@ struct JoinAlgorithm {
     template <class T>
     auto run() {
         namespace views = ranges::views;
-        //std::unordered_map<T, std::vector<size_t>> hash_table;
-        RobinHood<T , std::vector<size_t>> hash_table ((build_left ? left.size() : right.size()));
+        std::unordered_map<T, std::vector<size_t>> hash_table;
+        //RobinHood<T , std::vector<size_t>> hash_table ((build_left ? left.size() : right.size()));
         //Cuckoo<T , std::vector<size_t>> hash_table;
         //Hopscotch<T , std::vector<size_t>> hash_table;
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
                 const auto& key_val = record[left_col];
                 if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.var_int32;
+                    int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr == hash_table.end()) {
                         hash_table.emplace(key, std::vector<size_t>(1, idx));
                     } else {
-                        /* itr->second.push_back(idx); */
-                        itr->push_back(idx);
+                        itr->second.push_back(idx);
+                        /* itr->push_back(idx); */
                     }
                 } else if (key_val.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
@@ -46,9 +46,9 @@ struct JoinAlgorithm {
             for (auto& right_record: right) {
                 const auto& key_val = right_record[right_col];
                 if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.var_int32;
+                    int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                        for (auto left_idx: *itr /* itr->second */ ) { 
+                        for (auto left_idx: /* *itr */ itr->second ) { 
                             auto&             left_record = left[left_idx];
                             std::vector<value_t> new_record;
                             new_record.reserve(output_attrs.size());
@@ -71,12 +71,12 @@ struct JoinAlgorithm {
             for (auto&& [idx, record]: right | views::enumerate) {
                 const auto& key_val = record[right_col];
                 if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.var_int32;
+                    int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr == hash_table.end()) {
                         hash_table.emplace(key, std::vector<size_t>(1, idx));
                     } else {
-                        /* itr->second.push_back(idx); */
-                        itr->push_back(idx);
+                        itr->second.push_back(idx);
+                        /* itr->push_back(idx); */
                     }
                 } else if (key_val.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
@@ -85,9 +85,9 @@ struct JoinAlgorithm {
             for (auto& left_record: left) {
                 const auto& key_val = left_record[left_col];
                 if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.var_int32;
+                    int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                        for (auto right_idx: *itr /* itr->second */) {  
+                        for (auto right_idx: /* *itr */ itr->second) {  
                             auto&             right_record = right[right_idx];
                             std::vector<value_t> new_record;
                             new_record.reserve(output_attrs.size());
@@ -163,17 +163,18 @@ ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
     auto ret_types  = plan.nodes[plan.root].output_attrs
                    | views::transform([](const auto& v) { return std::get<1>(v); })
                    | ranges::to<std::vector<DataType>>();
-    
-    // Materialize value_t to Data
-    std::vector<std::vector<Data>> materialized_data;
-    materialized_data.reserve(ret.size());
-    for (auto& row : ret) {
+
+    std::vector<std::vector<Data>> materialized_data(ret.size());
+    for (int row_idx = 0; row_idx < ret.size(); row_idx++) {
+        auto& row = ret[row_idx];
         std::vector<Data> data_row;
         data_row.reserve(row.size());
-        for (auto& val : row) {
-            data_row.push_back(materialize_value_t(val, plan.inputs));
+        for (int col_idx = 0; col_idx < row.size(); ++col_idx) {
+            auto& val = row[col_idx];
+            Data converted_value = materialize_value_t(val, plan.inputs);
+            data_row.push_back(converted_value);
         }
-        materialized_data.push_back(std::move(data_row));
+        materialized_data[row_idx] = data_row;
     }
     
     Table table{std::move(materialized_data), std::move(ret_types)};
