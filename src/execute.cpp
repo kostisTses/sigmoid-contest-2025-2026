@@ -163,7 +163,20 @@ ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
     auto ret_types  = plan.nodes[plan.root].output_attrs
                    | views::transform([](const auto& v) { return std::get<1>(v); })
                    | ranges::to<std::vector<DataType>>();
-    Table table{std::move(ret), std::move(ret_types)};
+    
+    // Materialize value_t to Data
+    std::vector<std::vector<Data>> materialized_data;
+    materialized_data.reserve(ret.size());
+    for (auto& row : ret) {
+        std::vector<Data> data_row;
+        data_row.reserve(row.size());
+        for (auto& val : row) {
+            data_row.push_back(materialize_value_t(val, plan.inputs));
+        }
+        materialized_data.push_back(std::move(data_row));
+    }
+    
+    Table table{std::move(materialized_data), std::move(ret_types)};
     return table.to_columnar();
 }
 

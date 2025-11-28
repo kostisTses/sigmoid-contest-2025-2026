@@ -48,11 +48,15 @@ struct value_t {
         std::int32_t var_int32;
         varchar_idx  var_varchar;
     } data;
+    
+    value_t() : type(VALUE_NULL), data{} {}
 };
-
 
 std::vector<std::vector<value_t>> value_t_scan(
     const ColumnarTable& table,
     uint16_t table_id,
     const std::vector<std::tuple<size_t, DataType>>& output_attrs);
 
+std::string materialize_str(const ColumnarTable& table, const value_t& var);
+
+Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& inputs);

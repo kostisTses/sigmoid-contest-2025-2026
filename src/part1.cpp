@@ -108,8 +108,7 @@ std::vector<std::vector<value_t>> value_t_scan(const ColumnarTable& table,
                             throw std::runtime_error("row_idx");
                         }
                         results[row_idx][column_idx].type = VALUE_VARCHAR;
-                        results[row_idx][column_idx].data.var_varchar = 
-                            varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
+                        results[row_idx][column_idx].data.var_varchar = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
                         ++row_idx;
                     } else if (num_rows == 0xfffe) {
                         //skip
@@ -140,3 +139,52 @@ std::vector<std::vector<value_t>> value_t_scan(const ColumnarTable& table,
     return results;
 }
 
+std::string materialize_str(const ColumnarTable& table, const value_t& var){
+
+    u_int16_t col_id = var.data.var_varchar.get_col_id();
+    u_int16_t page_idx = var.data.var_varchar.get_page_idx();
+    u_int16_t row_in_page = var.data.var_varchar.get_row_in_page();
+
+    auto* page_data = table.columns[col_id].pages[page_idx]->data;
+    auto num_rows = *reinterpret_cast<uint16_t*>(page_data);
+    auto offset = *reinterpret_cast<uint16_t*>(page_data + 2);
+    if (num_rows == 0xffff){
+        auto* char_begin = reinterpret_cast<char*>(page_data + 4);
+        std::string value{char_begin , char_begin + offset};
+
+        auto* next_page_data = table.columns[col_id].pages[++page_idx]->data; //check next pages data to see if 0xfffe 
+        auto n_r = *reinterpret_cast<uint16_t*>(next_page_data);
+
+        //go until the string ends, even if its multiple pages long
+        while(n_r == 0xfffe){                           
+                auto next_offset = *reinterpret_cast<uint16_t*>(next_page_data + 2);
+                auto* next_char_begin = reinterpret_cast<char*>(next_page_data + 4);
+                std::string next_value{next_char_begin , next_char_begin + next_offset};
+                value.append(next_value);
+                next_page_data = table.columns[col_id].pages[++page_idx]->data;
+                n_r = *reinterpret_cast<uint16_t*>(next_page_data);
+        }
+        return value;
+
+    } else {
+        auto* char_begin = reinterpret_cast<char*>(page_data + 4 + row_in_page * 2);
+        auto* bitmap = reinterpret_cast<uint8_t*>(page_data + PAGE_SIZE - (num_rows + 7) / 8);
+        if (get_bitmap(bitmap , row_in_page)){
+            std::string value{char_begin , char_begin + offset};
+            return value;
+        }
+        return std::string(); // return empty if NULL
+    }
+}
+
+Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& inputs) {
+    if (val.type == VALUE_NULL) {
+        return std::monostate{};
+    } else if (val.type == VALUE_INT32) {
+        return val.data.var_int32;
+    } else if (val.type == VALUE_VARCHAR) {
+        uint16_t table_id = val.data.var_varchar.get_table_id();
+        return materialize_str(inputs[table_id], val);
+    }
+    return std::monostate{};
+}
