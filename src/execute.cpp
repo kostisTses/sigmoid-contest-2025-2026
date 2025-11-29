@@ -164,7 +164,7 @@ ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
                    | views::transform([](const auto& v) { return std::get<1>(v); })
                    | ranges::to<std::vector<DataType>>();
 
-    std::vector<std::vector<Data>> materialized_data(ret.size());
+    std::vector<std::vector<Data>> materialized_data(ret.size());           //materialize value_t 
     for (int row_idx = 0; row_idx < ret.size(); row_idx++) {
         auto& row = ret[row_idx];
         std::vector<Data> data_row;
