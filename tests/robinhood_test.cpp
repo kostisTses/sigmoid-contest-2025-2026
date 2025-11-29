@@ -64,8 +64,7 @@ static void test_few_inserts_all_readable(void) {
     TEST_CHECK(hash_table.find(3) && *hash_table.find(3) == "c");
     hash_table.emplace(2, "B");
     TEST_CHECK(hash_table.find(2) && *hash_table.find(2) == "B");
-}
- */
+} */
 
 
 TEST_LIST = {
@@ -74,6 +73,6 @@ TEST_LIST = {
     { "missing_key_returns_nullptr",     test_missing_key_returns_nullptr },
     { "no_changes_after_overwrite",      test_no_changes_after_overwrite },
     { "few_inserts_all_readable",        test_few_inserts_all_readable },
-/*     { "rehash", test_rehash }, */
+/*  { "rehash", test_rehash }, */
     { NULL, NULL }
 };
