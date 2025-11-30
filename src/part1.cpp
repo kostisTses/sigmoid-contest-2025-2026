@@ -188,3 +188,154 @@ Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& i
     }
     return std::monostate{};
 }
+
+// helper functions for value_t_to_columnar, taken from built_table.cpp
+void set_bitmap2(std::vector<uint8_t>& bitmap, uint16_t idx) {
+    while (bitmap.size() < idx / 8 + 1) {
+        bitmap.emplace_back(0);
+    }
+    auto byte_idx     = idx / 8;
+    auto bit          = idx % 8;
+    bitmap[byte_idx] |= (1u << bit);
+}
+
+void unset_bitmap2(std::vector<uint8_t>& bitmap, uint16_t idx) {
+    while (bitmap.size() < idx / 8 + 1) {
+        bitmap.emplace_back(0);
+    }
+    auto byte_idx     = idx / 8;
+    auto bit          = idx % 8;
+    bitmap[byte_idx] &= ~(1u << bit);
+}
+/////////////////////////////////////////////////////////////////////////////
+
+ColumnarTable value_t_to_columnar( const std::vector<std::vector<value_t>>& rows, const std::vector<DataType>& types, const std::vector<ColumnarTable>& inputs) {
+    // based on to_columnar from build_table.cpp
+    namespace views = ranges::views;
+    ColumnarTable ret;
+    ret.num_rows = rows.size();
+
+    for (auto [col_idx, data_type]: types | views::enumerate) {
+        ret.columns.emplace_back(data_type);
+        auto& column = ret.columns.back();
+
+        switch (data_type) {
+        case DataType::INT32: {
+            uint16_t             num_rows = 0;
+            std::vector<int32_t> data;
+            std::vector<uint8_t> bitmap;
+            data.reserve(2048);
+            bitmap.reserve(256);
+            auto save_page = [&column, &num_rows, &data, &bitmap]() {
+                auto* page                             = column.new_page()->data;
+                *reinterpret_cast<uint16_t*>(page)     = num_rows;
+                *reinterpret_cast<uint16_t*>(page + 2) = static_cast<uint16_t>(data.size());
+                memcpy(page + 4, data.data(), data.size() * 4);
+                memcpy(page + PAGE_SIZE - bitmap.size(), bitmap.data(), bitmap.size());
+                num_rows = 0;
+                data.clear();
+                bitmap.clear();
+            };
+            for (const auto& record: rows) {
+                const value_t& v = record[col_idx];
+                    if (v.type == VALUE_INT32) {
+                        if (4 + (data.size() + 1) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
+                            save_page();
+                        }
+                        set_bitmap2(bitmap, num_rows);
+                        data.emplace_back(v.data.int32); // value_t's union
+                        ++num_rows;
+                    } else if  (v.type == VALUE_NULL) {
+                        if (4 + (data.size()) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
+                            save_page();
+                        }
+                        unset_bitmap2(bitmap, num_rows);
+                        ++num_rows;
+                    } else {
+                        throw std::runtime_error("INT32 column has non-int or non-null value_t");
+                    }
+            }
+            if (num_rows != 0) {
+                save_page();
+            }
+            break;
+        } case DataType::VARCHAR: {
+            uint16_t              num_rows = 0;
+            std::vector<char>     data;
+            std::vector<uint16_t> offsets;
+            std::vector<uint8_t>  bitmap;
+            data.reserve(8192);
+            offsets.reserve(4096);
+            bitmap.reserve(512);
+            auto save_long_string = [&column](std::string_view data) {
+                size_t offset     = 0;
+                auto   first_page = true;
+                while (offset < data.size()) {
+                    auto* page = column.new_page()->data;
+                    if (first_page) {
+                        *reinterpret_cast<uint16_t*>(page) = 0xffff;
+                        first_page                         = false;
+                    } else {
+                        *reinterpret_cast<uint16_t*>(page) = 0xfffe;
+                    }
+                    auto page_data_len = std::min(data.size() - offset, PAGE_SIZE - 4);
+                    *reinterpret_cast<uint16_t*>(page + 2) = page_data_len;
+                    memcpy(page + 4, data.data() + offset, page_data_len);
+                    offset += page_data_len;
+                }
+            };
+            auto save_page = [&column, &num_rows, &data, &offsets, &bitmap]() {
+                auto* page                             = column.new_page()->data;
+                *reinterpret_cast<uint16_t*>(page)     = num_rows;
+                *reinterpret_cast<uint16_t*>(page + 2) = static_cast<uint16_t>(offsets.size());
+                memcpy(page + 4, offsets.data(), offsets.size() * 2);
+                memcpy(page + 4 + offsets.size() * 2, data.data(), data.size());
+                memcpy(page + PAGE_SIZE - bitmap.size(), bitmap.data(), bitmap.size());
+                num_rows = 0;
+                data.clear();
+                offsets.clear();
+                bitmap.clear();
+            };
+            for (const auto& record: rows) {
+                const value_t& v = record[col_idx];
+
+                if (v.type == VALUE_VARCHAR) {
+                    uint16_t table_id = v.data.str_idx.get_table_id();
+                    std::string str   = materialize_str(inputs[table_id], v);
+                    if (str.size() > PAGE_SIZE - 7) {
+                        if (num_rows > 0) {
+                            save_page();
+                        }
+                        save_long_string(str);
+                    } else {
+                        if (4 + (offsets.size() + 1) * 2 + (data.size() + str.size())
+                                + (num_rows / 8 + 1)
+                            > PAGE_SIZE) {
+                            save_page();
+                            }
+                        set_bitmap2(bitmap, num_rows);
+                        data.insert(data.end(), str.begin(), str.end());
+                        offsets.emplace_back(data.size());
+                        ++num_rows;
+                            }
+                } else if  (v.type == VALUE_NULL) {
+                    if (4 + offsets.size() * 2 + data.size() + (num_rows / 8 + 1)
+                        > PAGE_SIZE) {
+                        save_page();
+                    }
+                    unset_bitmap2(bitmap, num_rows);
+                    ++num_rows;
+                } else {
+                            throw std::runtime_error("not string or null");
+                        }
+            }
+            if (num_rows != 0) {
+                save_page();
+            }
+            break;
+        } default:
+            throw std::runtime_error("Unsupported DataType in value_t_to_columnar");
+        }
+    }
+    return ret;
+}

@@ -60,3 +60,5 @@ std::vector<std::vector<value_t>> value_t_scan(
 std::string materialize_str(const ColumnarTable& table, const value_t& var);
 
 Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& inputs);
+
+ColumnarTable value_t_to_columnar( const std::vector<std::vector<value_t>>& rows, const std::vector<DataType>& types, const std::vector<ColumnarTable>& inputs);
