@@ -19,8 +19,6 @@ enum {
 struct varchar_idx {
     std::uint64_t entry;
     
-    static constexpr uint64_t MASK_16 = 0xFFFF;
-    
     varchar_idx() : entry(0) {}
     
     varchar_idx(uint16_t table_id, uint16_t col_id, uint16_t page_idx, uint16_t row_in_page) {
@@ -31,19 +29,19 @@ struct varchar_idx {
     }
     
     uint16_t get_table_id() const {
-        return static_cast<uint16_t>(entry & MASK_16);
+        return static_cast<uint16_t>(entry & 0xFFFF);
     }
     
     uint16_t get_col_id() const {
-        return static_cast<uint16_t>((entry >> 16) & MASK_16);
+        return static_cast<uint16_t>((entry >> 16) & 0xFFFF);
     }
     
     uint16_t get_page_idx() const {
-        return static_cast<uint16_t>((entry >> 32) & MASK_16);
+        return static_cast<uint16_t>((entry >> 32) & 0xFFFF);
     }
     
     uint16_t get_row_in_page() const {
-        return static_cast<uint16_t>((entry >> 48) & MASK_16);
+        return static_cast<uint16_t>((entry >> 48) & 0xFFFF);
     }
 };
 
