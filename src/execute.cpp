@@ -156,30 +156,42 @@ ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {
         },
         node.data);
 }
+// !! 1.1 execute !!
+// ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
+//     namespace views = ranges::views;
+//     auto ret        = execute_impl(plan, plan.root);
+//     auto ret_types  = plan.nodes[plan.root].output_attrs
+//                    | views::transform([](const auto& v) { return std::get<1>(v); })
+//                    | ranges::to<std::vector<DataType>>();
 
+//     std::vector<std::vector<Data>> materialized_data(ret.size());           //materialize value_t 
+//     for (int row_idx = 0; row_idx < ret.size(); row_idx++) {
+//         auto& row = ret[row_idx];
+//         std::vector<Data> data_row;
+//         data_row.reserve(row.size());
+//         for (int col_idx = 0; col_idx < row.size(); ++col_idx) {
+//             auto& val = row[col_idx];
+//             Data converted_value = materialize_value_t(val, plan.inputs);
+//             data_row.push_back(converted_value);
+//         }
+//         materialized_data[row_idx] = data_row;
+//     }
+    
+//     Table table{std::move(materialized_data), std::move(ret_types)};
+//     return table.to_columnar();
+// }
+
+// !! 1.2 execute !!
 ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
     namespace views = ranges::views;
-    auto ret        = execute_impl(plan, plan.root);
-    auto ret_types  = plan.nodes[plan.root].output_attrs
-                   | views::transform([](const auto& v) { return std::get<1>(v); })
-                   | ranges::to<std::vector<DataType>>();
+    auto rows = execute_impl(plan, plan.root);
+    auto types = plan.nodes[plan.root].output_attrs
+        | views::transform([](const auto& v) { return std::get<1>(v); })
+        | ranges::to<std::vector<DataType>>();
 
-    std::vector<std::vector<Data>> materialized_data(ret.size());           //materialize value_t 
-    for (int row_idx = 0; row_idx < ret.size(); row_idx++) {
-        auto& row = ret[row_idx];
-        std::vector<Data> data_row;
-        data_row.reserve(row.size());
-        for (int col_idx = 0; col_idx < row.size(); ++col_idx) {
-            auto& val = row[col_idx];
-            Data converted_value = materialize_value_t(val, plan.inputs);
-            data_row.push_back(converted_value);
-        }
-        materialized_data[row_idx] = data_row;
-    }
-    
-    Table table{std::move(materialized_data), std::move(ret_types)};
-    return table.to_columnar();
+    return value_t_to_columnar(rows, types, plan.inputs);
 }
+
 
 void* build_context() {
     return nullptr;
