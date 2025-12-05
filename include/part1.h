@@ -62,3 +62,28 @@ std::string materialize_str(const ColumnarTable& table, const value_t& var);
 Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& inputs);
 
 ColumnarTable value_t_to_columnar( const std::vector<std::vector<value_t>>& rows, const std::vector<DataType>& types, const std::vector<ColumnarTable>& inputs);
+
+inline bool get_bitmap2(const uint8_t* bitmap, uint16_t idx) {
+    auto byte_idx = idx / 8;
+    auto bit      = idx % 8;
+    return bitmap[byte_idx] & (1u << bit);
+}
+
+inline void set_bitmap2(std::vector<uint8_t>& bitmap, uint16_t idx) {
+    while (bitmap.size() < idx / 8 + 1) {
+        bitmap.emplace_back(0);
+    }
+    auto byte_idx     = idx / 8;
+    auto bit          = idx % 8;
+    bitmap[byte_idx] |= (1u << bit);
+}
+
+inline void unset_bitmap2(std::vector<uint8_t>& bitmap, uint16_t idx) {
+    while (bitmap.size() < idx / 8 + 1) {
+        bitmap.emplace_back(0);
+    }
+    auto byte_idx     = idx / 8;
+    auto bit          = idx % 8;
+    bitmap[byte_idx] &= ~(1u << bit);
+}
+
