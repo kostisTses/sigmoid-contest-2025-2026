@@ -6,10 +6,11 @@
 #include <Cuckoo.h>
 #include <Hopscotch.h>
 #include <part1.h>
+#include <part2.h>
 
 namespace Contest {
 
-using ExecuteResult = std::vector<std::vector<value_t>>;
+using ExecuteResult = std::vector<column_t>;
 
 ExecuteResult execute_impl(const Plan& plan, size_t node_idx);
 
@@ -28,39 +29,48 @@ struct JoinAlgorithm {
         //RobinHood<T , std::vector<size_t>> hash_table ((build_left ? left.size() : right.size()));
         //Cuckoo<T , std::vector<size_t>> hash_table;
         //Hopscotch<T , std::vector<size_t>> hash_table;
+        
+        // Initialize output columns
+        for (auto [col_idx, data_type] : output_attrs) {
+            results.emplace_back(data_type);
+        }
+        
         if (build_left) {
-            for (auto&& [idx, record]: left | views::enumerate) {
-                const auto& key_val = record[left_col];
+            // Build phase: iterate through left column at left_col index
+            const auto& left_key_col = left[left_col];
+            for (size_t left_idx = 0; left_idx < column_size(left_key_col); ++left_idx) {
+                const auto& key_val = value_at(left_key_col, left_idx);
                 if (key_val.type == VALUE_INT32) {
                     int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                        hash_table.emplace(key, std::vector<size_t>(1, idx));
+                        hash_table.emplace(key, std::vector<size_t>(1, left_idx));
                     } else {
-                        itr->second.push_back(idx);
+                        itr->second.push_back(left_idx);
                         /* itr->push_back(idx); */
                     }
                 } else if (key_val.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
-            for (auto& right_record: right) {
-                const auto& key_val = right_record[right_col];
+            
+            // Probe phase: iterate through right column at right_col index
+            const auto& right_key_col = right[right_col];
+            for (size_t right_idx = 0; right_idx < column_size(right_key_col); ++right_idx) {
+                const auto& key_val = value_at(right_key_col, right_idx);
                 if (key_val.type == VALUE_INT32) {
                     int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                        for (auto left_idx: /* *itr */ itr->second ) { 
-                            auto&             left_record = left[left_idx];
-                            std::vector<value_t> new_record;
-                            new_record.reserve(output_attrs.size());
-                            for (auto [col_idx, _]: output_attrs) {
-                                if (col_idx < left_record.size()) {
-                                    new_record.emplace_back(left_record[col_idx]);
+                        for (auto left_idx : /* *itr */ itr->second) {
+                            for (size_t attr = 0; attr < output_attrs.size(); ++attr) {
+                                auto [col_idx, _] = output_attrs[attr];
+                                value_t val;
+                                if (col_idx < left.size()) {                                    
+                                    val = value_at(left[col_idx], left_idx);
                                 } else {
-                                    new_record.emplace_back(
-                                        right_record[col_idx - left_record.size()]);
+                                    val = value_at(right[col_idx - left.size()], right_idx);
                                 }
+                                results[attr].push_value(val);
                             }
-                            results.emplace_back(std::move(new_record));
                         }
                     }
                 } else if (key_val.type != VALUE_NULL) {
@@ -68,38 +78,40 @@ struct JoinAlgorithm {
                 }
             }
         } else {
-            for (auto&& [idx, record]: right | views::enumerate) {
-                const auto& key_val = record[right_col];
+            // Build phase: iterate through right column at right_col index
+            const auto& right_key_col = right[right_col];
+            for (size_t right_idx = 0; right_idx < column_size(right_key_col); ++right_idx) {
+                const auto& key_val = value_at(right_key_col, right_idx);
                 if (key_val.type == VALUE_INT32) {
                     int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                        hash_table.emplace(key, std::vector<size_t>(1, idx));
+                        hash_table.emplace(key, std::vector<size_t>(1, right_idx));
                     } else {
-                        itr->second.push_back(idx);
-                        /* itr->push_back(idx); */
+                        itr->second.push_back(right_idx);
                     }
                 } else if (key_val.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
-            for (auto& left_record: left) {
-                const auto& key_val = left_record[left_col];
+            
+            // Probe phase: iterate through left column at left_col index
+            const auto& left_key_col = left[left_col];
+            for (size_t left_idx = 0; left_idx < column_size(left_key_col); ++left_idx) {
+                const auto& key_val = value_at(left_key_col, left_idx);
                 if (key_val.type == VALUE_INT32) {
                     int32_t key = key_val.data.int32;
                     if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                        for (auto right_idx: /* *itr */ itr->second) {  
-                            auto&             right_record = right[right_idx];
-                            std::vector<value_t> new_record;
-                            new_record.reserve(output_attrs.size());
-                            for (auto [col_idx, _]: output_attrs) {
-                                if (col_idx < left_record.size()) {
-                                    new_record.emplace_back(left_record[col_idx]);
+                        for (auto right_idx : /* *itr */ itr->second) {
+                            for (size_t attr = 0; attr < output_attrs.size(); ++attr) {
+                                auto [col_idx, _] = output_attrs[attr];
+                                value_t val;
+                                if (col_idx < left.size()) {
+                                    val = value_at(left[col_idx], left_idx);
                                 } else {
-                                    new_record.emplace_back(
-                                        right_record[col_idx - left_record.size()]);
+                                    val = value_at(right[col_idx - left.size()], right_idx);
                                 }
+                                results[attr].push_value(val);
                             }
-                            results.emplace_back(std::move(new_record));
                         }
                     }
                 } else if (key_val.type != VALUE_NULL) {
@@ -121,7 +133,7 @@ ExecuteResult execute_hash_join(const Plan&          plan,
     auto&                          right_types = right_node.output_attrs;
     auto                           left        = execute_impl(plan, left_idx);
     auto                           right       = execute_impl(plan, right_idx);
-    std::vector<std::vector<value_t>> results;
+    ExecuteResult                  results;
 
     JoinAlgorithm join_algorithm{.build_left = join.build_left,
         .left                                = left,
@@ -140,7 +152,7 @@ ExecuteResult execute_scan(const Plan&               plan,
     const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
     auto                           table_id = scan.base_table_id;
     auto&                          input    = plan.inputs[table_id];
-    return value_t_scan(input, table_id,output_attrs);
+    return column_t_scan(input, table_id, output_attrs);
 }
 
 ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {
@@ -156,40 +168,16 @@ ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {
         },
         node.data);
 }
-// !! 1.1 execute !!
-// ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
-//     namespace views = ranges::views;
-//     auto ret        = execute_impl(plan, plan.root);
-//     auto ret_types  = plan.nodes[plan.root].output_attrs
-//                    | views::transform([](const auto& v) { return std::get<1>(v); })
-//                    | ranges::to<std::vector<DataType>>();
-
-//     std::vector<std::vector<Data>> materialized_data(ret.size());           //materialize value_t 
-//     for (int row_idx = 0; row_idx < ret.size(); row_idx++) {
-//         auto& row = ret[row_idx];
-//         std::vector<Data> data_row;
-//         data_row.reserve(row.size());
-//         for (int col_idx = 0; col_idx < row.size(); ++col_idx) {
-//             auto& val = row[col_idx];
-//             Data converted_value = materialize_value_t(val, plan.inputs);
-//             data_row.push_back(converted_value);
-//         }
-//         materialized_data[row_idx] = data_row;
-//     }
-    
-//     Table table{std::move(materialized_data), std::move(ret_types)};
-//     return table.to_columnar();
-// }
 
 // !! 1.2 execute !!
 ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
     namespace views = ranges::views;
-    auto rows = execute_impl(plan, plan.root);
+    auto columns = execute_impl(plan, plan.root);
     auto types = plan.nodes[plan.root].output_attrs
         | views::transform([](const auto& v) { return std::get<1>(v); })
         | ranges::to<std::vector<DataType>>();
 
-    return value_t_to_columnar(rows, types, plan.inputs);
+    return column_t_to_columnar(columns, types, plan.inputs);
 }
 
 

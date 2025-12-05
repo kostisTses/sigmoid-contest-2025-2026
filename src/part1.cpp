@@ -8,57 +8,7 @@
 #include <statement.h>
 #include <table.h>
 #include <inner_column.h>
-
-enum { 
-    VALUE_NULL = 0,
-    VALUE_INT32 = 1,
-    VALUE_VARCHAR = 2
-};
-
-
-struct varchar_idx {
-    std::uint64_t entry;
-    
-    varchar_idx() : entry(0) {}
-    
-    varchar_idx(uint16_t table_id, uint16_t col_id, uint16_t page_idx, uint16_t row_in_page) {
-        entry = (static_cast<uint64_t>(table_id) << 0) |
-                (static_cast<uint64_t>(col_id) << 16) |
-                (static_cast<uint64_t>(page_idx) << 32) |
-                (static_cast<uint64_t>(row_in_page) << 48);
-    }
-    
-    uint16_t get_table_id() const {
-        return static_cast<uint16_t>(entry & 0xFFFF);
-    }
-    
-    uint16_t get_col_id() const {
-        return static_cast<uint16_t>((entry >> 16) & 0xFFFF);
-    }
-    
-    uint16_t get_page_idx() const {
-        return static_cast<uint16_t>((entry >> 32) & 0xFFFF);
-    }
-    
-    uint16_t get_row_in_page() const {
-        return static_cast<uint16_t>((entry >> 48) & 0xFFFF);
-    }
-};
-
-
-
-struct value_t {
-    char type; // VALUE_NULL / VALUE_INT32 / VALUE_VARCHAR
-    union {
-        std::int32_t int32;
-        varchar_idx  str_idx;
-    } data;
-    
-    value_t() : type(VALUE_NULL), data{} {}
-};
-
-
-bool get_bitmap(const uint8_t* bitmap, uint16_t idx);
+#include <part1.h>
 
 std::vector<std::vector<value_t>> value_t_scan(const ColumnarTable& table,
     uint16_t table_id,
@@ -85,7 +35,7 @@ std::vector<std::vector<value_t>> value_t_scan(const ColumnarTable& table,
                         reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
                     uint16_t data_idx = 0;
                     for (uint16_t i = 0; i < num_rows; ++i) {
-                        if (get_bitmap(bitmap, i)) {
+                        if (get_bitmap2(bitmap, i)) {
                             auto value = data_begin[data_idx++];
                             if (row_idx >= table.num_rows) {
                                 throw std::runtime_error("row_idx");
@@ -113,7 +63,7 @@ std::vector<std::vector<value_t>> value_t_scan(const ColumnarTable& table,
                     } else {
                         auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
                         for (uint16_t i = 0; i < num_rows; ++i) {
-                            if (get_bitmap(bitmap, i)) {
+                            if (get_bitmap2(bitmap, i)) {
                                 if (row_idx >= table.num_rows) {
                                     throw std::runtime_error("row_idx");
                                 }
@@ -188,26 +138,6 @@ Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& i
     }
     return std::monostate{};
 }
-
-// helper functions for value_t_to_columnar, taken from built_table.cpp
-void set_bitmap2(std::vector<uint8_t>& bitmap, uint16_t idx) {
-    while (bitmap.size() < idx / 8 + 1) {
-        bitmap.emplace_back(0);
-    }
-    auto byte_idx     = idx / 8;
-    auto bit          = idx % 8;
-    bitmap[byte_idx] |= (1u << bit);
-}
-
-void unset_bitmap2(std::vector<uint8_t>& bitmap, uint16_t idx) {
-    while (bitmap.size() < idx / 8 + 1) {
-        bitmap.emplace_back(0);
-    }
-    auto byte_idx     = idx / 8;
-    auto bit          = idx % 8;
-    bitmap[byte_idx] &= ~(1u << bit);
-}
-/////////////////////////////////////////////////////////////////////////////
 
 ColumnarTable value_t_to_columnar( const std::vector<std::vector<value_t>>& rows, const std::vector<DataType>& types, const std::vector<ColumnarTable>& inputs) {
     // based on to_columnar from build_table.cpp
