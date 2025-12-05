@@ -12,24 +12,26 @@
 #include <table.h>
 #include <inner_column.h>
 
-// Column-store version: returns vector<column_t> with paged layout
 std::vector<column_t> column_t_scan(const ColumnarTable& table,
     uint16_t table_id,
     const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
     namespace views = ranges::views;
     std::vector<column_t> result;
-    result.reserve(output_attrs.size());
     
-    for (size_t col_output_idx = 0; col_output_idx < output_attrs.size(); ++col_output_idx) {
-        size_t in_col_idx = std::get<0>(output_attrs[col_output_idx]);
-        auto& input_column = table.columns[in_col_idx];
-        result.emplace_back(input_column.type);
-        auto& output_column = result.back();
-        
-        size_t row_idx = 0;
-        uint16_t page_idx = 0;
-        
-        for (auto* page : input_column.pages | views::transform([](auto* page) { return page->data; })) {
+    for (const auto& [col_idx, _] : output_attrs) {
+        result.emplace_back(table.columns[col_idx].type);
+    }
+    
+    auto task = [&](size_t begin, size_t end) {
+        for (size_t column_idx = begin; column_idx < end; ++column_idx) {
+            size_t in_col_idx = std::get<0>(output_attrs[column_idx]);
+            auto& input_column = table.columns[in_col_idx];
+            auto& output_column = result[column_idx];
+            
+            size_t row_idx = 0;
+            uint16_t page_idx = 0;
+            
+            for (auto* page : input_column.pages | views::transform([](auto* page) { return page->data; })) {
             switch (input_column.type) {
             case DataType::INT32: {
                 auto num_rows = *reinterpret_cast<uint16_t*>(page);
@@ -81,11 +83,11 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
             page_idx++;
         }
     }
-    
+    };
+    filter_tp.run(task, output_attrs.size());
     return result;
 }
 
-// Convert column_t vector to ColumnarTable for output
 ColumnarTable column_t_to_columnar(const std::vector<column_t>& columns,
     const std::vector<DataType>& types,
     const std::vector<ColumnarTable>& inputs) {

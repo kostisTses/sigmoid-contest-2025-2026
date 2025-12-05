@@ -30,38 +30,34 @@ struct JoinAlgorithm {
         //Cuckoo<T , std::vector<size_t>> hash_table;
         //Hopscotch<T , std::vector<size_t>> hash_table;
         
-        // Initialize output columns
+        // initialize output columns
         for (auto [col_idx, data_type] : output_attrs) {
             results.emplace_back(data_type);
         }
         
         if (build_left) {
-            // Build phase: iterate through left column at left_col index
-            const auto& left_key_col = left[left_col];
-            for (size_t left_idx = 0; left_idx < column_size(left_key_col); ++left_idx) {
-                const auto& key_val = value_at(left_key_col, left_idx);
-                if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.int32;
+            for (int left_idx = 0; left_idx < column_size(left[left_col]); ++left_idx) {
+                const auto& value = value_at(left[left_col], left_idx);
+                if (value.type == VALUE_INT32) {
+                    int32_t key = value.data.int32;
                     if (auto itr = hash_table.find(key); itr == hash_table.end()) {
                         hash_table.emplace(key, std::vector<size_t>(1, left_idx));
                     } else {
                         itr->second.push_back(left_idx);
-                        /* itr->push_back(idx); */
+                        /* itr->push_back(left_idx); */
                     }
-                } else if (key_val.type != VALUE_NULL) {
+                } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
             
-            // Probe phase: iterate through right column at right_col index
-            const auto& right_key_col = right[right_col];
-            for (size_t right_idx = 0; right_idx < column_size(right_key_col); ++right_idx) {
-                const auto& key_val = value_at(right_key_col, right_idx);
-                if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.int32;
+            for (int right_idx = 0; right_idx < column_size(right[right_col]); ++right_idx) {
+                const auto& value = value_at(right[right_col], right_idx);
+                if (value.type == VALUE_INT32) {
+                    int32_t key = value.data.int32;
                     if (auto itr = hash_table.find(key); itr != hash_table.end()) {
                         for (auto left_idx : /* *itr */ itr->second) {
-                            for (size_t attr = 0; attr < output_attrs.size(); ++attr) {
+                            for (int attr = 0; attr < output_attrs.size(); ++attr) {
                                 auto [col_idx, _] = output_attrs[attr];
                                 value_t val;
                                 if (col_idx < left.size()) {                                    
@@ -73,36 +69,33 @@ struct JoinAlgorithm {
                             }
                         }
                     }
-                } else if (key_val.type != VALUE_NULL) {
+                } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
         } else {
-            // Build phase: iterate through right column at right_col index
-            const auto& right_key_col = right[right_col];
-            for (size_t right_idx = 0; right_idx < column_size(right_key_col); ++right_idx) {
-                const auto& key_val = value_at(right_key_col, right_idx);
-                if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.int32;
+            for (int right_idx = 0; right_idx < column_size(right[right_col]); ++right_idx) {
+                const auto& value = value_at(right[right_col], right_idx);
+                if (value.type == VALUE_INT32) {
+                    int32_t key = value.data.int32;
                     if (auto itr = hash_table.find(key); itr == hash_table.end()) {
                         hash_table.emplace(key, std::vector<size_t>(1, right_idx));
                     } else {
                         itr->second.push_back(right_idx);
+                        /* itr->push_back(right_idx); */
                     }
-                } else if (key_val.type != VALUE_NULL) {
+                } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
             
-            // Probe phase: iterate through left column at left_col index
-            const auto& left_key_col = left[left_col];
-            for (size_t left_idx = 0; left_idx < column_size(left_key_col); ++left_idx) {
-                const auto& key_val = value_at(left_key_col, left_idx);
-                if (key_val.type == VALUE_INT32) {
-                    int32_t key = key_val.data.int32;
+            for (int left_idx = 0; left_idx < column_size(left[left_col]); ++left_idx) {
+                const auto& value = value_at(left[left_col], left_idx);
+                if (value.type == VALUE_INT32) {
+                    int32_t key = value.data.int32;
                     if (auto itr = hash_table.find(key); itr != hash_table.end()) {
                         for (auto right_idx : /* *itr */ itr->second) {
-                            for (size_t attr = 0; attr < output_attrs.size(); ++attr) {
+                            for (int attr = 0; attr < output_attrs.size(); ++attr) {
                                 auto [col_idx, _] = output_attrs[attr];
                                 value_t val;
                                 if (col_idx < left.size()) {
@@ -114,7 +107,7 @@ struct JoinAlgorithm {
                             }
                         }
                     }
-                } else if (key_val.type != VALUE_NULL) {
+                } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }

@@ -140,7 +140,6 @@ Data materialize_value_t(const value_t& val, const std::vector<ColumnarTable>& i
 }
 
 ColumnarTable value_t_to_columnar( const std::vector<std::vector<value_t>>& rows, const std::vector<DataType>& types, const std::vector<ColumnarTable>& inputs) {
-    // based on to_columnar from build_table.cpp
     namespace views = ranges::views;
     ColumnarTable ret;
     ret.num_rows = rows.size();
