@@ -12,23 +12,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Compile part1 tests
-        run: g++ -std=c++20 -I./include test_part1.cpp -o test_part1
-
-      - name: Run part1 tests
-        run: ./test_part1
-
-      - name: Compile part2 tests
-        run: g++ -std=c++20 -I./include test_part2.cpp -o test_part2
-
-      - name: Run part2 tests
-        run: ./test_part2
-
       - name: Configure (CMake)
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Wno-dev
 
       - name: Build fast
         run: cmake --build build -- -j $(nproc) fast
+
+      - name: Compile part1 tests
+        run: g++ -std=c++20 -I./include -I./build/_deps/fmt-src/include test_part1.cpp -o test_part1
+
+      - name: Run part1 tests
+        run: ./test_part1
+
+      - name: Compile part2 tests
+        run: g++ -std=c++20 -I./include -I./build/_deps/fmt-src/include -I./build/_deps/range-v3-src/include test_part2.cpp -o test_part2
+
+      - name: Run part2 tests
+        run: ./test_part2
 
       - name: Run fast with plans.json
         run: ./build/fast plans.json
