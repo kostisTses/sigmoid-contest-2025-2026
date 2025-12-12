@@ -118,12 +118,13 @@ target_include_directories(run PRIVATE include)
 target_include_directories(build_database PRIVATE include)
 target_include_directories(unit_tests PRIVATE include)
 
+# Part-specific test targets
 add_executable(test_part1 test_part1.cpp)
-target_link_libraries(test_part1 PRIVATE fmt)
+target_link_libraries(test_part1 PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
 target_include_directories(test_part1 PRIVATE include)
 
 add_executable(test_part2 test_part2.cpp)
-target_link_libraries(test_part2 PRIVATE fmt range-v3)
+target_link_libraries(test_part2 PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
 target_include_directories(test_part2 PRIVATE include)
 
 
