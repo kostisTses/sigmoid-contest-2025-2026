@@ -17,14 +17,11 @@ jobs:
       - name: Configure CMake
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DRH_TESTING=ON
         
-      - name: Compile part1 tests
-        run: g++ -std=c++20 -I./include -I./build/_deps/fmt-src/include -I./build/_deps/re2-src -I./build/_deps/range-v3-src/include -I./build/_deps/json-src/include -I./build/_deps/sql-parser-src/src test_part1.cpp -o test_part1
-
-      - name: Compile part2 tests
-        run: g++ -std=c++20 -I./include -I./build/_deps/fmt-src/include -I./build/_deps/re2-src -I./build/_deps/range-v3-src/include -I./build/_deps/json-src/include -I./build/_deps/sql-parser-src/src test_part2.cpp -o test_part2
+      - name: Build test targets
+        run: cmake --build build --target test_part1 test_part2 -j $(nproc)
 
       - name: Run part1 tests
-        run: ./test_part1
+        run: ./build/test_part1
 
       - name: Run part2 tests
-        run: ./test_part2
+        run: ./build/test_part2
