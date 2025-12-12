@@ -118,14 +118,24 @@ target_include_directories(run PRIVATE include)
 target_include_directories(build_database PRIVATE include)
 target_include_directories(unit_tests PRIVATE include)
 
-# Part-specific test targets
-add_executable(test_part1 test_part1.cpp)
-target_link_libraries(test_part1 PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
-target_include_directories(test_part1 PRIVATE include)
+#project 2 tests
+add_executable(value_t_tests value_t_tests.cpp)
+target_link_libraries(value_t_tests PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+target_include_directories(value_t_tests PRIVATE include)
 
-add_executable(test_part2 test_part2.cpp)
-target_link_libraries(test_part2 PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
-target_include_directories(test_part2 PRIVATE include)
+add_executable(column_t_tests column_t_tests.cpp)
+target_link_libraries(column_t_tests PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+target_include_directories(column_t_tests PRIVATE include)
+
+# Hashtable tests
+add_executable(cuckoo_tests tests/cuckoo_test.cpp)
+target_include_directories(cuckoo_tests PRIVATE include)
+
+add_executable(hopscotch_tests tests/hopscotch_test.cpp)
+target_include_directories(hopscotch_tests PRIVATE include)
+
+add_executable(robinhood_tests tests/robinhood_test.cpp)
+target_include_directories(robinhood_tests PRIVATE include)
 
 
 
