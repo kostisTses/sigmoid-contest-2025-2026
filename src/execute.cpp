@@ -5,6 +5,7 @@
 #include <RobinHood.h>
 #include <Cuckoo.h>
 #include <Hopscotch.h>
+#include <Unchained.h>
 #include <part1.h>
 #include <part2.h>
 
@@ -13,7 +14,6 @@ namespace Contest {
 using ExecuteResult = std::vector<column_t>;
 
 ExecuteResult execute_impl(const Plan& plan, size_t node_idx);
-
 struct JoinAlgorithm {
     bool                                             build_left;
     ExecuteResult&                                   left;
@@ -24,87 +24,102 @@ struct JoinAlgorithm {
 
     template <class T>
     auto run() {
-        namespace views = ranges::views;
-        std::unordered_map<T, std::vector<size_t>> hash_table;
-        //RobinHood<T , std::vector<size_t>> hash_table ((build_left ? left.size() : right.size()));
-        //Cuckoo<T , std::vector<size_t>> hash_table;
-        //Hopscotch<T , std::vector<size_t>> hash_table;
-        
-        // initialize output columns
+        using RowId = size_t;
+
+        // init output columns
         for (auto [col_idx, data_type] : output_attrs) {
             results.emplace_back(data_type);
         }
-        
+
         if (build_left) {
-            for (int left_idx = 0; left_idx < column_size(left[left_col]); ++left_idx) {
-                const auto& value = value_at(left[left_col], left_idx);
+            const auto& build_col = left[left_col];
+            const auto& probe_col = right[right_col];
+
+            std::vector<std::pair<T, RowId>> build_tuples;
+            build_tuples.reserve(column_size(build_col));
+
+            for (RowId left_idx = 0; left_idx < column_size(build_col); ++left_idx) {
+                const auto& value = value_at(build_col, left_idx);
                 if (value.type == VALUE_INT32) {
-                    int32_t key = value.data.int32;
-                    if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                        hash_table.emplace(key, std::vector<size_t>(1, left_idx));
-                    } else {
-                        itr->second.push_back(left_idx);
-                        /* itr->push_back(left_idx); */
-                    }
+                    T key = value.data.int32;
+                    build_tuples.emplace_back(key, left_idx);
                 } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
-            
-            for (int right_idx = 0; right_idx < column_size(right[right_col]); ++right_idx) {
-                const auto& value = value_at(right[right_col], right_idx);
+
+            auto hash_table = Unchained<T, RowId>::build(build_tuples);
+
+            for (RowId right_idx = 0; right_idx < column_size(probe_col); ++right_idx) {
+                const auto& value = value_at(probe_col, right_idx);
                 if (value.type == VALUE_INT32) {
-                    int32_t key = value.data.int32;
-                    if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                        for (auto left_idx : /* *itr */ itr->second) {
-                            for (int attr = 0; attr < output_attrs.size(); ++attr) {
-                                auto [col_idx, _] = output_attrs[attr];
-                                value_t val;
-                                if (col_idx < left.size()) {                                    
-                                    val = value_at(left[col_idx], left_idx);
-                                } else {
-                                    val = value_at(right[col_idx - left.size()], right_idx);
-                                }
-                                results[attr].push_value(val);
+                    T key = value.data.int32;
+
+                    auto [begin, end] = hash_table.bucket_range(key);
+                    if (!begin && !end) continue; // bloom said "no"
+
+                    for (const auto* cur = begin; cur != end; ++cur) {
+                        if (cur->key != key) continue; // same-prefix but different key
+
+                        RowId left_idx = cur->value;
+
+                        for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
+                            auto [col_idx, _] = output_attrs[attr];
+                            value_t val;
+                            if (col_idx < left.size()) {
+                                val = value_at(left[col_idx], left_idx);
+                            } else {
+                                val = value_at(right[col_idx - left.size()], right_idx);
                             }
+                            results[attr].push_value(val);
                         }
                     }
                 } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
+
         } else {
-            for (int right_idx = 0; right_idx < column_size(right[right_col]); ++right_idx) {
-                const auto& value = value_at(right[right_col], right_idx);
+            const auto& build_col = right[right_col];
+            const auto& probe_col = left[left_col];
+
+            std::vector<std::pair<T, RowId>> build_tuples;
+            build_tuples.reserve(column_size(build_col));
+
+            for (RowId right_idx = 0; right_idx < column_size(build_col); ++right_idx) {
+                const auto& value = value_at(build_col, right_idx);
                 if (value.type == VALUE_INT32) {
-                    int32_t key = value.data.int32;
-                    if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                        hash_table.emplace(key, std::vector<size_t>(1, right_idx));
-                    } else {
-                        itr->second.push_back(right_idx);
-                        /* itr->push_back(right_idx); */
-                    }
+                    T key = value.data.int32;
+                    build_tuples.emplace_back(key, right_idx);
                 } else if (value.type != VALUE_NULL) {
                     throw std::runtime_error("wrong type of field");
                 }
             }
-            
-            for (int left_idx = 0; left_idx < column_size(left[left_col]); ++left_idx) {
-                const auto& value = value_at(left[left_col], left_idx);
+
+            auto hash_table = Unchained<T, RowId>::build(build_tuples);
+
+            for (RowId left_idx = 0; left_idx < column_size(probe_col); ++left_idx) {
+                const auto& value = value_at(probe_col, left_idx);
                 if (value.type == VALUE_INT32) {
-                    int32_t key = value.data.int32;
-                    if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                        for (auto right_idx : /* *itr */ itr->second) {
-                            for (int attr = 0; attr < output_attrs.size(); ++attr) {
-                                auto [col_idx, _] = output_attrs[attr];
-                                value_t val;
-                                if (col_idx < left.size()) {
-                                    val = value_at(left[col_idx], left_idx);
-                                } else {
-                                    val = value_at(right[col_idx - left.size()], right_idx);
-                                }
-                                results[attr].push_value(val);
+                    T key = value.data.int32;
+
+                    auto [begin, end] = hash_table.bucket_range(key);
+                    if (!begin && !end) continue;
+
+                    for (const auto* cur = begin; cur != end; ++cur) {
+                        if (cur->key != key) continue;
+
+                        RowId right_idx = cur->value;
+
+                        for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
+                            auto [col_idx, _] = output_attrs[attr];
+                            value_t val;
+                            if (col_idx < left.size()) {
+                                val = value_at(left[col_idx], left_idx);
+                            } else {
+                                val = value_at(right[col_idx - left.size()], right_idx);
                             }
+                            results[attr].push_value(val);
                         }
                     }
                 } else if (value.type != VALUE_NULL) {
@@ -114,6 +129,7 @@ struct JoinAlgorithm {
         }
     }
 };
+
 
 ExecuteResult execute_hash_join(const Plan&          plan,
     const JoinNode&                                  join,
