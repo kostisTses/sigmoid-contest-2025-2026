@@ -55,7 +55,7 @@ struct JoinAlgorithm {
                 if (value.type == VALUE_INT32) {
                     T key = value.data.int32;
 
-                    auto [begin, end] = hash_table.equal_range(key);
+                    auto [begin, end] = hash_table.bucket_range(key);
                     if (!begin && !end) continue; // bloom said "no"
 
                     for (const auto* cur = begin; cur != end; ++cur) {
@@ -103,7 +103,7 @@ struct JoinAlgorithm {
                 if (value.type == VALUE_INT32) {
                     T key = value.data.int32;
 
-                    auto [begin, end] = hash_table.equal_range(key);
+                    auto [begin, end] = hash_table.bucket_range(key);
                     if (!begin && !end) continue;
 
                     for (const auto* cur = begin; cur != end; ++cur) {

@@ -17,9 +17,8 @@ public:
     };
     using NodeRange = std::pair<const Node*, const Node*>;
 
-    Unchained build(const std::vector<std::pair<K, V>>& input) {
+    static Unchained build(const std::vector<std::pair<K, V>>& input) {
         Unchained table;
-
         const std::size_t n = input.size();
         if (n == 0) {
             return table; // empty
@@ -32,17 +31,14 @@ public:
         }
         if (slots == 0) slots = 1; // just in case
 
-        // Number of prefix bits = log2(slots)
+        // prefix bits = log2(slots)
         std::size_t prefix_bits = 0;
         while ((1ull << prefix_bits) < slots) {
             ++prefix_bits;
         }
         table.shift = 64 - prefix_bits;
-
-        // Materialize all nodes with hashes
         std::vector<Node> tmp;
         tmp.reserve(n);
-
         std::hash<K> hasher;
 
         for (const auto& kv : input) {
@@ -53,45 +49,32 @@ public:
             tmp.push_back(node);
         }
 
-
-        // Count how many elements go to each slot
         std::vector<std::size_t> counts(slots, 0);
         for (const Node& node : tmp) {
             std::size_t slot = node.hash >> table.shift;
-            if (slot >= slots) slot = slots - 1; // safety
+            if (slot >= slots) slot = slots - 1; // for safety
             counts[slot]++;
         }
 
-        // Prefix sums -> starting offset of each slot in nodes
+        // prefix sums are starting offset of each slot in nodes
         std::vector<std::size_t> offsets(slots + 1, 0);
         for (std::size_t i = 0; i < slots; ++i) {
             offsets[i + 1] = offsets[i] + counts[i];
         }
 
         table.nodes.resize(n);
-
-        // track current write index per slot
         std::vector<std::size_t> current = offsets;
-
-        // Build Bloom filters per slot
         std::vector<std::uint16_t> filters(slots, 0);
 
-        // Place nodes into the final array grouped by slot
         for (const Node& node : tmp) {
             std::size_t slot = node.hash >> table.shift;
-            if (slot >= slots) slot = slots - 1; // safety
-
+            if (slot >= slots) slot = slots - 1;
             std::size_t pos = current[slot]++;
             table.nodes[pos] = node;
-
-            // update filter 
             filters[slot] = static_cast<std::uint16_t>(filters[slot] | makeTag(node.hash));
         }
 
-
-        // Build directory entries
         table.directory.resize(slots + 1);
-
         Node* base = table.nodes.data();
 
         for (std::size_t slot = 0; slot < slots; ++slot) {
@@ -100,35 +83,27 @@ public:
             table.directory[slot] = Entry::make(ptr_start, filter);
         }
 
-        // Sentinel entry for the end (slot == slots)
         Node* ptr_end = base + n;
         table.directory[slots] = Entry::make(ptr_end, 0);
-
         return table;
     }
 
     const V* find(const K& key) const {
         if (nodes.empty()) return nullptr;
-
         std::uint64_t h = H(key);
-
-
         std::size_t slots = directory.size() - 1;
         std::size_t slot = h >> shift;
-        if (slot >= slots) slot = slots - 1; // safety
-
+        if (slot >= slots) slot = slots - 1;
         const Entry& e = directory[slot];
         std::uint16_t filter = e.filter();
-
         std::uint16_t tag = makeTag(h);
+
         if ((filter & tag) != tag) {
             return nullptr; 
         }
 
-
-        // Range for this slot: [start, end)
         const Node* start = directory[slot].pointer();
-        const Node* end   = directory[slot + 1].pointer();
+        const Node* end = directory[slot + 1].pointer();
 
         for (const Node* cur = start; cur != end; ++cur) {
             if (cur->key == key) {
@@ -138,28 +113,24 @@ public:
         return nullptr;
     }
 
-    // return full bucket range (caller will filter by key)
-    NodeRange equal_range(const K& key) const {
+    // return full bucket range 
+    NodeRange bucket_range(const K& key) const {
         if (nodes.empty()) return {nullptr, nullptr};
 
         std::uint64_t h = H(key);
-
-
         std::size_t slots = directory.size() - 1;
         std::size_t slot = h >> shift;
-        if (slot >= slots) slot = slots - 1; // safety
-
+        if (slot >= slots) slot = slots - 1; 
         const Entry& e = directory[slot];
         std::uint16_t filter = e.filter();
-
         std::uint16_t tag = makeTag(h);
+
         if ((filter & tag) != tag) {
             return {nullptr, nullptr};
         }
 
-
         const Node* start = directory[slot].pointer();
-        const Node* end   = directory[slot + 1].pointer();
+        const Node* end = directory[slot + 1].pointer();
         return {start, end};
     }
 
@@ -167,12 +138,12 @@ public:
 
 private:
     static std::uint16_t makeTag(std::uint64_t h) {
-        // take 32 low bits of h and derive 4 bit positions in [0, 15]
+        // take 32 low bits of h and take 4 bit positions in [0, 15]
         std::uint32_t x = static_cast<std::uint32_t>(h);
 
-        std::uint16_t b0 =  (x      ) & 0xF;
-        std::uint16_t b1 =  (x >> 4 ) & 0xF;
-        std::uint16_t b2 =  (x >> 8 ) & 0xF;
+        std::uint16_t b0 =  (x) & 0xF;
+        std::uint16_t b1 =  (x >> 4) & 0xF;
+        std::uint16_t b2 =  (x >> 8) & 0xF;
         std::uint16_t b3 =  (x >> 12) & 0xF;
 
         std::uint16_t tag = 0;
@@ -208,7 +179,7 @@ private:
         }
     };
 
-    std::vector<Node>  nodes;
+    std::vector<Node> nodes;
     std::vector<Entry> directory;
-    std::uint64_t      shift = 0;
+    std::uint64_t shift = 0;
 };
