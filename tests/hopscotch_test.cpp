@@ -17,9 +17,9 @@ TEST_CASE("hs-overwrite", "[hopscotch]") {
     std::cout << "hopscotch: overwrite_existing_key\n";
     Hopscotch<int, int> hash_table(8);
     hash_table.emplace(42, 100);
-    REQUIRE(hash_table.find(42) && *hash_table.find(42) == 100);
+    REQUIRE((hash_table.find(42) && *hash_table.find(42) == 100));
     hash_table.emplace(42, 999);
-    REQUIRE(hash_table.find(42) && *hash_table.find(42) == 999);
+    REQUIRE((hash_table.find(42) && *hash_table.find(42) == 999));
 }
 
 TEST_CASE("hs-missing", "[hopscotch]") {
@@ -37,9 +37,9 @@ TEST_CASE("hs-overwrite-stability", "[hopscotch]") {
     hash_table.emplace(13, "k13");
     hash_table.emplace(14, "k14");
     hash_table.emplace(13, "NEW");
-    REQUIRE(hash_table.find(13) && *hash_table.find(13) == "NEW");
-    REQUIRE(hash_table.find(12) && *hash_table.find(12) == "k12");
-    REQUIRE(hash_table.find(14) && *hash_table.find(14) == "k14");
+    REQUIRE((hash_table.find(13) && *hash_table.find(13) == "NEW"));
+    REQUIRE((hash_table.find(12) && *hash_table.find(12) == "k12"));
+    REQUIRE((hash_table.find(14) && *hash_table.find(14) == "k14"));
 }
 
 TEST_CASE("hs-full-bitmap-true", "[hopscotch]") {
@@ -66,13 +66,13 @@ TEST_CASE("hs-rehash", "[hopscotch]") {
     hash_table.emplace(3, "c");
     hash_table.emplace(4, "d");
     hash_table.emplace(5, "e");
-    REQUIRE(hash_table.find(1) && *hash_table.find(1) == "a");
-    REQUIRE(hash_table.find(2) && *hash_table.find(2) == "b");
-    REQUIRE(hash_table.find(3) && *hash_table.find(3) == "c");
-    REQUIRE(hash_table.find(4) && *hash_table.find(4) == "d");
-    REQUIRE(hash_table.find(5) && *hash_table.find(5) == "e");
+    REQUIRE((hash_table.find(1) && *hash_table.find(1) == "a"));
+    REQUIRE((hash_table.find(2) && *hash_table.find(2) == "b"));
+    REQUIRE((hash_table.find(3) && *hash_table.find(3) == "c"));
+    REQUIRE((hash_table.find(4) && *hash_table.find(4) == "d"));
+    REQUIRE((hash_table.find(5) && *hash_table.find(5) == "e"));
     hash_table.emplace(2, "B");
-    REQUIRE(hash_table.find(2) && *hash_table.find(2) == "B");
+    REQUIRE((hash_table.find(2) && *hash_table.find(2) == "B"));
 }
 
 TEST_CASE("hs-non-pow2", "[hopscotch]") {
@@ -80,8 +80,8 @@ TEST_CASE("hs-non-pow2", "[hopscotch]") {
     Hopscotch<int, std::string> hash_table(13);
     hash_table.emplace(100, "x");
     hash_table.emplace(101, "y");
-    REQUIRE(hash_table.find(100) && *hash_table.find(100) == "x");
-    REQUIRE(hash_table.find(101) && *hash_table.find(101) == "y");
+    REQUIRE((hash_table.find(100) && *hash_table.find(100) == "x"));
+    REQUIRE((hash_table.find(101) && *hash_table.find(101) == "y"));
 }
 
 

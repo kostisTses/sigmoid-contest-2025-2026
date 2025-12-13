@@ -17,9 +17,9 @@ TEST_CASE("rh-overwrite", "[robinhood]") {
     std::cout << "robinhood: update_existing_key\n";
     RobinHood<int, int> hash_table(8);
     hash_table.emplace(42, 100);
-    REQUIRE(hash_table.find(42) && *hash_table.find(42) == 100);
+    REQUIRE((hash_table.find(42) && *hash_table.find(42) == 100));
     hash_table.emplace(42, 999);
-    REQUIRE(hash_table.find(42) && *hash_table.find(42) == 999);
+    REQUIRE((hash_table.find(42) && *hash_table.find(42) == 999));
 }
 
 TEST_CASE("rh-missing", "[robinhood]") {
@@ -37,9 +37,9 @@ TEST_CASE("rh-overwrite-stability", "[robinhood]") {
     hash_table.emplace(13, "k13");
     hash_table.emplace(14, "k14");
     hash_table.emplace(13, "NEW");
-    REQUIRE(hash_table.find(13) && *hash_table.find(13) == "NEW");
-    REQUIRE(hash_table.find(12) && *hash_table.find(12) == "k12");
-    REQUIRE(hash_table.find(14) && *hash_table.find(14) == "k14");
+    REQUIRE((hash_table.find(13) && *hash_table.find(13) == "NEW"));
+    REQUIRE((hash_table.find(12) && *hash_table.find(12) == "k12"));
+    REQUIRE((hash_table.find(14) && *hash_table.find(14) == "k14"));
 }
 
 TEST_CASE("rh-readability", "[robinhood]") {
@@ -50,11 +50,11 @@ TEST_CASE("rh-readability", "[robinhood]") {
     hash_table.emplace(20, 400);
     hash_table.emplace(21, 441);
     hash_table.emplace(30, 900);
-    REQUIRE(hash_table.find(10) && *hash_table.find(10) == 100);
-    REQUIRE(hash_table.find(11) && *hash_table.find(11) == 121);
-    REQUIRE(hash_table.find(20) && *hash_table.find(20) == 400);
-    REQUIRE(hash_table.find(21) && *hash_table.find(21) == 441);
-    REQUIRE(hash_table.find(30) && *hash_table.find(30) == 900);
+    REQUIRE((hash_table.find(10) && *hash_table.find(10) == 100));
+    REQUIRE((hash_table.find(11) && *hash_table.find(11) == 121));
+    REQUIRE((hash_table.find(20) && *hash_table.find(20) == 400));
+    REQUIRE((hash_table.find(21) && *hash_table.find(21) == 441));
+    REQUIRE((hash_table.find(30) && *hash_table.find(30) == 900));
 }
 
 

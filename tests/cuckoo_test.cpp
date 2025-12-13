@@ -17,9 +17,9 @@ TEST_CASE("ck-overwrite", "[cuckoo]") {
     std::cout << "cuckoo: overwrite\n";
     Cuckoo<int, int> hash_table(8);
     hash_table.emplace(42, 7);
-    REQUIRE(hash_table.find(42) && *hash_table.find(42) == 7);
+    REQUIRE((hash_table.find(42) && *hash_table.find(42) == 7));
     hash_table.emplace(42, 99);
-    REQUIRE(hash_table.find(42) && *hash_table.find(42) == 99);
+    REQUIRE((hash_table.find(42) && *hash_table.find(42) == 99));
 }
 
 TEST_CASE("ck-missing", "[cuckoo]") {
@@ -58,9 +58,9 @@ TEST_CASE("ck-overwrite-stability", "[cuckoo]") {
     hash_table.emplace(13, "k13");
     hash_table.emplace(14, "k14");
     hash_table.emplace(13, "NEW");
-    REQUIRE(hash_table.find(13) && *hash_table.find(13) == "NEW");
-    REQUIRE(hash_table.find(12) && *hash_table.find(12) == "k12");
-    REQUIRE(hash_table.find(14) && *hash_table.find(14) == "k14");
+    REQUIRE((hash_table.find(13) && *hash_table.find(13) == "NEW"));
+    REQUIRE((hash_table.find(12) && *hash_table.find(12) == "k12"));
+    REQUIRE((hash_table.find(14) && *hash_table.find(14) == "k14"));
 }
 
 
