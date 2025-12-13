@@ -29,7 +29,7 @@ void sort_vec(std::vector<T>& v) {
 
 } 
 
-TEST_CASE("Unchained: empty build", "[unchained]") {
+TEST_CASE("empty", "[unchained]") {
     using K = int;
     using V = std::size_t;
     std::vector<std::pair<K, V>> input;
@@ -42,7 +42,7 @@ TEST_CASE("Unchained: empty build", "[unchained]") {
     REQUIRE(e == nullptr);
 }
 
-TEST_CASE("Unchained: single element", "[unchained]") {
+TEST_CASE("single", "[unchained]") {
     using K = int;
     using V = std::size_t;
     std::vector<std::pair<K, V>> input{{42, 7}};
@@ -60,7 +60,7 @@ TEST_CASE("Unchained: single element", "[unchained]") {
     REQUIRE(vals[0] == 7);
 }
 
-TEST_CASE("Unchained: many unique keys, correctness of find()", "[unchained]") {
+TEST_CASE("unique-find", "[unchained]") {
     using K = int;
     using V = std::size_t;
     constexpr int N = 5000;
@@ -86,7 +86,7 @@ TEST_CASE("Unchained: many unique keys, correctness of find()", "[unchained]") {
     REQUIRE(ht.find(N + 12345) == nullptr);
 }
 
-TEST_CASE("Unchained: duplicates, bucket_range returns candidate bucket and caller filters exact matches", "[unchained]") {
+TEST_CASE("duplicates-range", "[unchained]") {
     using K = int;
     using V = std::size_t;
 
@@ -117,7 +117,7 @@ TEST_CASE("Unchained: duplicates, bucket_range returns candidate bucket and call
     REQUIRE(vals2.empty());
 }
 
-TEST_CASE("Unchained: negative and mixed keys", "[unchained]") {
+TEST_CASE("negatives", "[unchained]") {
     using K = int;
     using V = std::size_t;
 
@@ -143,7 +143,7 @@ TEST_CASE("Unchained: negative and mixed keys", "[unchained]") {
     REQUIRE(vals == std::vector<V>({1, 8}));
 }
 
-TEST_CASE("Unchained: works for non-integral keys (std::string)", "[unchained]") {
+TEST_CASE("string-keys", "[unchained]") {
     using K = std::string;
     using V = std::size_t;
 
@@ -167,7 +167,7 @@ TEST_CASE("Unchained: works for non-integral keys (std::string)", "[unchained]")
     REQUIRE(vals == std::vector<V>({10, 40}));
 }
 
-TEST_CASE("Unchained: bucket_range candidate range is safe to scan", "[unchained]") {
+TEST_CASE("range-scan", "[unchained]") {
     using K = int;
     using V = std::size_t;
     std::vector<std::pair<K, V>> input;

@@ -18,7 +18,7 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DRH_TESTING=ON
         
       - name: Build test targets
-        run: cmake --build build --target value_t_tests column_t_tests cuckoo_tests hopscotch_tests robinhood_tests -j $(nproc)
+        run: cmake --build build --target value_t_tests column_t_tests cuckoo_tests hopscotch_tests robinhood_tests unchained_test -j $(nproc)
 
       - name: Run value_t tests
         run: ./build/value_t_tests
@@ -34,3 +34,6 @@ jobs:
 
       - name: Run robinhood tests
         run: ./build/robinhood_tests
+
+      - name: Run unchained tests
+        run: ./build/unchained_test 

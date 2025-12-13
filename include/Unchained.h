@@ -156,8 +156,13 @@ private:
     }
 
     static std::uint64_t H(const K& key) {
-        std::uint64_t x = static_cast<std::uint64_t>(key);
-        return x * 0x9e3779b97f4a7c15ULL;   //fibonacci
+        if constexpr (std::is_integral_v<K>) {
+            std::uint64_t x = static_cast<std::uint64_t>(key);
+            return x * 0x9e3779b97f4a7c15ULL;   //fibonacci
+        } else {
+            std::uint64_t x = static_cast<std::uint64_t>(std::hash<K>{}(key));
+            return x * 0x9e3779b97f4a7c15ULL;   //fibonacci
+        }
     }
 
 

@@ -119,23 +119,30 @@ target_include_directories(build_database PRIVATE include)
 target_include_directories(unit_tests PRIVATE include)
 
 #project 2 tests
-add_executable(value_t_tests value_t_tests.cpp)
-target_link_libraries(value_t_tests PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+add_executable(value_t_tests tests/value_t_tests.cpp)
+target_link_libraries(value_t_tests PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser Catch2::Catch2WithMain)
 target_include_directories(value_t_tests PRIVATE include)
 
-add_executable(column_t_tests column_t_tests.cpp)
-target_link_libraries(column_t_tests PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+add_executable(column_t_tests tests/column_t_tests.cpp)
+target_link_libraries(column_t_tests PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser Catch2::Catch2WithMain)
 target_include_directories(column_t_tests PRIVATE include)
+
+add_executable(unchained_test tests/unchained_test.cpp)
+target_include_directories(unchained_test PRIVATE include)
+target_link_libraries(unchained_test PRIVATE Catch2::Catch2WithMain)
 
 # Hashtable tests
 add_executable(cuckoo_tests tests/cuckoo_test.cpp)
 target_include_directories(cuckoo_tests PRIVATE include)
+target_link_libraries(cuckoo_tests PRIVATE Catch2::Catch2WithMain)
 
 add_executable(hopscotch_tests tests/hopscotch_test.cpp)
 target_include_directories(hopscotch_tests PRIVATE include)
+target_link_libraries(hopscotch_tests PRIVATE Catch2::Catch2WithMain)
 
 add_executable(robinhood_tests tests/robinhood_test.cpp)
 target_include_directories(robinhood_tests PRIVATE include)
+target_link_libraries(robinhood_tests PRIVATE Catch2::Catch2WithMain)
 
 
 
