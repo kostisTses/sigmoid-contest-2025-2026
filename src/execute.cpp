@@ -56,10 +56,10 @@ struct JoinAlgorithm {
                     T key = value.data.int32;
 
                     auto [begin, end] = hash_table.bucket_range(key);
-                    if (!begin && !end) continue; // bloom said "no"
+                    if (!begin && !end) continue; 
 
                     for (const auto* cur = begin; cur != end; ++cur) {
-                        if (cur->key != key) continue; // same-prefix but different key
+                        if (cur->key != key) continue; 
 
                         RowId left_idx = cur->value;
 
