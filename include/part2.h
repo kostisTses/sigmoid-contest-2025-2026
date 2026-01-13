@@ -12,7 +12,7 @@ struct column_t {
     std::vector<std::vector<value_t>> pages;  
     size_t num_values;
     
-    // For INT32 columns without NULLs, avoid copying
+    // For INT32 columns without NULLs
     bool no_null;
     std::vector<int32_t> full_columns;  // Direct storage for no_null INT32
     
