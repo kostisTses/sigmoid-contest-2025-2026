@@ -17,77 +17,106 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
     const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
     namespace views = ranges::views;
     std::vector<column_t> result;
-    
-    for (const auto& [col_idx, _] : output_attrs) {
-        result.emplace_back(table.columns[col_idx].type);
-    }
+    result.reserve(output_attrs.size());
     
     auto task = [&](size_t begin, size_t end) {
-        for (size_t column_idx = begin; column_idx < end; ++column_idx) {
-            size_t in_col_idx = std::get<0>(output_attrs[column_idx]);
+        for (size_t col_output_idx = begin; col_output_idx < end; ++col_output_idx) {
+            size_t in_col_idx = std::get<0>(output_attrs[col_output_idx]);
             auto& input_column = table.columns[in_col_idx];
-            auto& output_column = result[column_idx];
-            
-            size_t row_idx = 0;
-            uint16_t page_idx = 0;
-            
-            for (auto* page : input_column.pages | views::transform([](auto* page) { return page->data; })) {
-            switch (input_column.type) {
-            case DataType::INT32: {
-                auto num_rows = *reinterpret_cast<uint16_t*>(page);
-                auto* data_begin = reinterpret_cast<int32_t*>(page + 4);
-                auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
-                uint16_t data_idx = 0;
-                
-                for (uint16_t i = 0; i < num_rows; ++i) {
-                    if (get_bitmap2(bitmap, i)) {
-                        value_t val;
-                        val.type = VALUE_INT32;
-                        val.data.int32 = data_begin[data_idx++];
-                        output_column.push_value(val);
-                    } else {
-                        value_t val;
-                        val.type = VALUE_NULL;
-                        output_column.push_value(val);
+            result.emplace_back(input_column.type);
+            auto& output_column = result.back();
+        
+            // check column to see if it is full
+            bool column_no_null;
+            size_t total_rows_no_null = 0;
+            if (input_column.type == DataType::INT32) {
+                column_no_null = true;
+                for (auto* check_page : input_column.pages) {
+                    uint16_t rows = *reinterpret_cast<uint16_t*>(check_page->data);
+                    uint16_t data = *reinterpret_cast<uint16_t*>(check_page->data + 2);
+                    if (rows != data) {
+                        column_no_null = false; //has null value
+                        break;
                     }
+                    total_rows_no_null += rows;
                 }
-                break;
-            }
-            case DataType::VARCHAR: {
-                auto num_rows = *reinterpret_cast<uint16_t*>(page);
-                if (num_rows == 0xffff) {
-                    value_t val;
-                    val.type = VALUE_VARCHAR;
-                    val.data.str_idx = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
-                    output_column.push_value(val);
-                } else if (num_rows == 0xfffe) {
-                    // skip
-                } else {
-                    auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
-                    for (uint16_t i = 0; i < num_rows; ++i) {
-                        value_t val;
-                        if (get_bitmap2(bitmap, i)) {
-                            val.type = VALUE_VARCHAR;
-                            val.data.str_idx = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, i);
-                        } else {
-                            val.type = VALUE_NULL;
+
+                if (column_no_null) {
+                    output_column.no_null = true;
+                    output_column.full_columns.reserve(total_rows_no_null);
+                    for (auto* opt_page : input_column.pages) {
+                        uint16_t opt_rows = *reinterpret_cast<uint16_t*>(opt_page->data);
+                        int32_t* opt_data = reinterpret_cast<int32_t*>(opt_page->data + 4);
+                        for (uint16_t i = 0; i < opt_rows; ++i) {
+                            output_column.full_columns.push_back(opt_data[i]);
                         }
-                        output_column.push_value(val);
+                        output_column.num_values += opt_rows;
                     }
+                    continue;
                 }
-                break;
             }
-            default:
-                throw std::runtime_error("Unsupported DataType in column_t_scan");
+
+            uint16_t page_idx = 0;
+                
+            for (auto* page : input_column.pages | views::transform([](auto* page) { return page->data; })) {
+                switch (input_column.type) {
+                case DataType::INT32: {
+                    auto num_rows = *reinterpret_cast<uint16_t*>(page);
+                    auto* data_begin = reinterpret_cast<int32_t*>(page + 4);
+                    auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+                    uint16_t data_idx = 0;
+                    
+                    for (uint16_t i = 0; i < num_rows; ++i) {
+                        if (get_bitmap2(bitmap, i)) {
+                            value_t val;
+                            val.type = VALUE_INT32;
+                            val.data.int32 = data_begin[data_idx++];
+                            output_column.push_value(val);
+                        } else {
+                            value_t val;
+                            val.type = VALUE_NULL;
+                            output_column.push_value(val);
+                        }
+                    }
+                    break;
+                }
+                case DataType::VARCHAR: {
+                    auto num_rows = *reinterpret_cast<uint16_t*>(page);
+                    if (num_rows == 0xffff) {
+                        value_t val;
+                        val.type = VALUE_VARCHAR;
+                        val.data.str_idx = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
+                        output_column.push_value(val);
+                    } else if (num_rows == 0xfffe) {
+                        // skip
+                    } else {
+                        auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+                        for (uint16_t i = 0; i < num_rows; ++i) {
+                            value_t val;
+                            if (get_bitmap2(bitmap, i)) {
+                                val.type = VALUE_VARCHAR;
+                                val.data.str_idx = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, i);
+                            } else {
+                                val.type = VALUE_NULL;
+                            }
+                            output_column.push_value(val);
+                        }
+                    }
+                    break;
+                }
+                default:
+                    throw std::runtime_error("Unsupported DataType in column_t_scan");
+                }
+                page_idx++;
             }
-            page_idx++;
         }
-    }
     };
     filter_tp.run(task, output_attrs.size());
+    
     return result;
 }
 
+// Convert column_t vector to ColumnarTable for output
 ColumnarTable column_t_to_columnar(const std::vector<column_t>& columns,
     const std::vector<DataType>& types,
     const std::vector<ColumnarTable>& inputs) {

@@ -10,9 +10,13 @@
 struct column_t {
     DataType type;
     std::vector<std::vector<value_t>> pages;  
-    size_t num_values;  
+    size_t num_values;
     
-    column_t(DataType data_type) : type(data_type), num_values(0) {}
+    // For INT32 columns without NULLs
+    bool no_null;
+    std::vector<int32_t> full_columns;  // Direct storage for no_null INT32
+    
+    column_t(DataType data_type) : type(data_type), num_values(0), no_null(false) {}
     
     void push_value(const value_t& val) {
         size_t values_per_page = PAGE_SIZE / sizeof(value_t);
@@ -26,7 +30,14 @@ struct column_t {
         num_values++;
     }
     
-    const value_t& get_value(size_t idx) const {
+    value_t get_value(size_t idx) const {
+        if (no_null) {
+            value_t result;
+            result.type = VALUE_INT32;
+            result.data.int32 = full_columns[idx];
+            return result;
+        }
+        
         size_t values_per_page = PAGE_SIZE / sizeof(value_t);
         size_t page_idx = idx / values_per_page;
         size_t offset_in_page = idx % values_per_page;
@@ -39,7 +50,7 @@ inline size_t column_size(const column_t& column) {
     return column.num_values;
 }
 
-inline const value_t& value_at(const column_t& column, size_t row_idx) {
+inline value_t value_at(const column_t& column, size_t row_idx) {
     return column.get_value(row_idx);
 }
 
