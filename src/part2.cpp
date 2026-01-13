@@ -19,15 +19,15 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
     std::vector<column_t> result;
     result.reserve(output_attrs.size());
     
-    auto task = [&](size_t begin, size_t end) {
-        for (size_t col_output_idx = begin; col_output_idx < end; ++col_output_idx) {
+    
+    for (size_t col_output_idx = 0; col_output_idx < output_attrs.size(); ++col_output_idx) { 
             size_t in_col_idx = std::get<0>(output_attrs[col_output_idx]);
             auto& input_column = table.columns[in_col_idx];
             result.emplace_back(input_column.type);
             auto& output_column = result.back();
         
             // check column to see if it is full
-            bool column_no_null;
+            bool column_no_null = false;
             size_t total_rows_no_null = 0;
             if (input_column.type == DataType::INT32) {
                 column_no_null = true;
@@ -108,10 +108,8 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
                     throw std::runtime_error("Unsupported DataType in column_t_scan");
                 }
                 page_idx++;
-            }
+            }    
         }
-    };
-    filter_tp.run(task, output_attrs.size());
     
     return result;
 }
