@@ -8,6 +8,8 @@
 #include <Unchained.h>
 #include <part1.h>
 #include <part2.h>
+#include <thread>
+
 
 namespace Contest {
 
@@ -48,7 +50,9 @@ struct JoinAlgorithm {
                 }
             }
 
-            auto hash_table = Unchained<T, RowId>::build(build_tuples);
+            std::size_t num_threads = std::thread::hardware_concurrency();
+            if (num_threads == 0) num_threads = 4; // fallback
+            auto hash_table = Unchained<T, RowId>::build_parallel(build_tuples, num_threads);
 
             for (RowId right_idx = 0; right_idx < column_size(probe_col); ++right_idx) {
                 const auto& value = value_at(probe_col, right_idx);
@@ -96,7 +100,9 @@ struct JoinAlgorithm {
                 }
             }
 
-            auto hash_table = Unchained<T, RowId>::build(build_tuples);
+            std::size_t num_threads = std::thread::hardware_concurrency();
+            if (num_threads == 0) num_threads = 4; // fallback
+            auto hash_table = Unchained<T, RowId>::build_parallel(build_tuples, num_threads);
 
             for (RowId left_idx = 0; left_idx < column_size(probe_col); ++left_idx) {
                 const auto& value = value_at(probe_col, left_idx);
