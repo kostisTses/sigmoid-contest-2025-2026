@@ -98,16 +98,22 @@ struct JoinAlgorithm {
                         size_t end = std::min(my_idx + chunk_size, probe_n);
                         for (RowId right_idx = my_idx; right_idx < end; ++right_idx) {
                             const auto& value = value_at(probe_col, right_idx);
+
                             if (value.type == VALUE_INT32) {
                                 T key = value.data.int32;
+
                                 auto [b, e] = hash_table.bucket_range(key);
                                 if (!b && !e) continue;
+
                                 for (const auto* cur = b; cur != e; ++cur) {
                                     if (cur->key != key) continue;
+
                                     RowId left_idx = cur->value;
+
                                     for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
                                         auto [col_idx, _dt] = output_attrs[attr];
                                         value_t val;
+
                                         if (col_idx < left.size()) {
                                             val = value_at(left[col_idx], left_idx);
                                         } else {
@@ -115,6 +121,7 @@ struct JoinAlgorithm {
                                         }
                                         out[attr].push_value(val);
                                     }
+
                                 }
                             } else if (value.type != VALUE_NULL) {
                                 throw std::runtime_error("wrong type of field");
@@ -182,13 +189,18 @@ struct JoinAlgorithm {
                         size_t end = std::min(my_idx + chunk_size, probe_n);
                         for (RowId left_idx = my_idx; left_idx < end; ++left_idx) {
                             const auto& value = value_at(probe_col, left_idx);
+
                             if (value.type == VALUE_INT32) {
                                 T key = value.data.int32;
+
                                 auto [b, e] = hash_table.bucket_range(key);
                                 if (!b && !e) continue;
+
                                 for (const auto* cur = b; cur != e; ++cur) {
                                     if (cur->key != key) continue;
+
                                     RowId right_idx = cur->value;
+
                                     for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
                                         auto [col_idx, _dt] = output_attrs[attr];
                                         value_t val;
@@ -200,6 +212,7 @@ struct JoinAlgorithm {
                                         out[attr].push_value(val);
                                     }
                                 }
+                                
                             } else if (value.type != VALUE_NULL) {
                                 throw std::runtime_error("wrong type of field");
                             }
