@@ -11,45 +11,54 @@ enum {
     VALUE_VARCHAR = 2
 };
 
-struct varchar_idx {
-    std::uint64_t entry;
-    
-    static constexpr uint64_t MASK_16 = 0xFFFF;
-    
-    varchar_idx() : entry(0) {}
-
-    varchar_idx(uint16_t table_id, uint16_t col_id, uint16_t page_idx, uint16_t row_in_page) {
-        entry = (static_cast<uint64_t>(table_id) << 0) |
-                (static_cast<uint64_t>(col_id) << 16) |
-                (static_cast<uint64_t>(page_idx) << 32) |
-                (static_cast<uint64_t>(row_in_page) << 48);
-    }
-    
-    uint16_t get_table_id() const {
-        return static_cast<uint16_t>(entry & MASK_16);
-    }
-    
-    uint16_t get_col_id() const {
-        return static_cast<uint16_t>((entry >> 16) & MASK_16);
-    }
-    
-    uint16_t get_page_idx() const {
-        return static_cast<uint16_t>((entry >> 32) & MASK_16);
-    }
-    
-    uint16_t get_row_in_page() const {
-        return static_cast<uint16_t>((entry >> 48) & MASK_16);
-    }
-};
-
 struct value_t {
-    char type; // VALUE_NULL / VALUE_INT32 / VALUE_VARCHAR
-    union {
-        std::int32_t int32;
-        varchar_idx  str_idx;
-    } data;
-    
-    value_t() : type(VALUE_NULL), data{} {}
+    uint64_t data;
+
+    // Constructors
+    value_t() : data(0) {} // NULL by default
+    static value_t set_null() {
+        value_t v;
+        v.data = 0ULL;
+        return v;
+    }
+    static value_t set_as_int32(int32_t x) {
+        value_t v;
+        v.data = (1ULL << 62) | (static_cast<uint32_t>(x) & 0xFFFFFFFFULL);
+        return v;
+    }
+    static value_t set_as_varchar(uint16_t table_id, uint16_t col_id, uint16_t page_idx, uint16_t row_in_page) {
+        value_t v;
+        v.data = (2ULL << 62)
+            | ((static_cast<uint64_t>(table_id) & 0x3FFFULL) << 48)
+            | ((static_cast<uint64_t>(col_id) & 0xFFFFULL) << 32)
+            | ((static_cast<uint64_t>(page_idx) & 0xFFFFULL) << 16)
+            | ((static_cast<uint64_t>(row_in_page) & 0xFFFFULL));
+        return v;
+    }
+
+    // Type access
+    int get_type() const {
+        return static_cast<int>((data >> 62) & 0x3ULL);
+    }
+
+    // INT32 access
+    int32_t get_int32() const {
+        return static_cast<int32_t>(data & 0xFFFFFFFFULL);
+    }
+
+    // VARCHAR access
+    uint16_t get_varchar_table_id() const {
+        return static_cast<uint16_t>((data >> 48) & 0x3FFFULL);
+    }
+    uint16_t get_varchar_col_id() const {
+        return static_cast<uint16_t>((data >> 32) & 0xFFFFULL);
+    }
+    uint16_t get_varchar_page_idx() const {
+        return static_cast<uint16_t>((data >> 16) & 0xFFFFULL);
+    }
+    uint16_t get_varchar_row_in_page() const {
+        return static_cast<uint16_t>(data & 0xFFFFULL);
+    }
 };
 
 std::vector<std::vector<value_t>> value_t_scan(

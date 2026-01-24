@@ -45,37 +45,33 @@ TEST_CASE("unset-bitmap2", "[value_t]") {
 
 TEST_CASE("varchar-idx", "[value_t]") {
     std::cout << "varchar-idx\n";
-    varchar_idx idx(12, 34, 56, 78);
-    REQUIRE(idx.get_table_id() == 12);
-    REQUIRE(idx.get_col_id() == 34);
-    REQUIRE(idx.get_page_idx() == 56);
-    REQUIRE(idx.get_row_in_page() == 78);
-    varchar_idx idx_max(0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF);
-    REQUIRE(idx_max.get_table_id() == 0xFFFF);
-    REQUIRE(idx_max.get_col_id() == 0xFFFF);
-    REQUIRE(idx_max.get_page_idx() == 0xFFFF);
-    REQUIRE(idx_max.get_row_in_page() == 0xFFFF);
-    varchar_idx idx_zero(0, 0, 0, 0);
-    REQUIRE(idx_zero.get_table_id() == 0);
-    REQUIRE(idx_zero.get_col_id() == 0);
-    REQUIRE(idx_zero.get_page_idx() == 0);
-    REQUIRE(idx_zero.get_row_in_page() == 0);
+    value_t v = value_t::set_as_varchar(12, 34, 56, 78);
+    REQUIRE(v.get_varchar_table_id() == 12);
+    REQUIRE(v.get_varchar_col_id() == 34);
+    REQUIRE(v.get_varchar_page_idx() == 56);
+    REQUIRE(v.get_varchar_row_in_page() == 78);
+    value_t v_max = value_t::set_as_varchar(0x3FFF, 0xFFFF, 0xFFFF, 0xFFFF);
+    REQUIRE(v_max.get_varchar_table_id() == 0x3FFF);
+    REQUIRE(v_max.get_varchar_col_id() == 0xFFFF);
+    REQUIRE(v_max.get_varchar_page_idx() == 0xFFFF);
+    REQUIRE(v_max.get_varchar_row_in_page() == 0xFFFF);
+    value_t v_zero = value_t::set_as_varchar(0, 0, 0, 0);
+    REQUIRE(v_zero.get_varchar_table_id() == 0);
+    REQUIRE(v_zero.get_varchar_col_id() == 0);
+    REQUIRE(v_zero.get_varchar_page_idx() == 0);
+    REQUIRE(v_zero.get_varchar_row_in_page() == 0);
 }
 
 TEST_CASE("value-t", "[value_t]") {
     std::cout << "value-t\n";
-    value_t v1;
-    REQUIRE(v1.type == VALUE_NULL);
-    value_t v2;
-    v2.type = VALUE_INT32;
-    v2.data.int32 = 42;
-    REQUIRE(v2.type == VALUE_INT32);
-    REQUIRE(v2.data.int32 == 42);
-    value_t v3;
-    v3.type = VALUE_VARCHAR;
-    v3.data.str_idx = varchar_idx(1, 2, 3, 4);
-    REQUIRE(v3.type == VALUE_VARCHAR);
-    REQUIRE(v3.data.str_idx.get_table_id() == 1);
+    value_t v1 = value_t::set_null();
+    REQUIRE(v1.get_type() == VALUE_NULL);
+    value_t v2 = value_t::set_as_int32(42);
+    REQUIRE(v2.get_type() == VALUE_INT32);
+    REQUIRE(v2.get_int32() == 42);
+    value_t v3 = value_t::set_as_varchar(1, 2, 3, 4);
+    REQUIRE(v3.get_type() == VALUE_VARCHAR);
+    REQUIRE(v3.get_varchar_table_id() == 1);
 }
 
 TEST_CASE("bitmap-sequence", "[value_t]") {
