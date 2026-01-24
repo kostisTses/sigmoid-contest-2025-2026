@@ -86,50 +86,49 @@ struct JoinAlgorithm {
                 }
             }
 
-            auto probe_worker = [&](size_t tid) {
-                const size_t begin = (probe_n * tid) / num_threads;
-                const size_t end   = (probe_n * (tid + 1)) / num_threads;
-                auto& out = locals[tid];
 
-                for (RowId right_idx = begin; right_idx < end; ++right_idx) {
-                    const auto& value = value_at(probe_col, right_idx);
-
-                    if (value.type == VALUE_INT32) {
-                        T key = value.data.int32;
-
-                        auto [b, e] = hash_table.bucket_range(key);
-                        if (!b && !e) continue;
-
-                        for (const auto* cur = b; cur != e; ++cur) {
-                            if (cur->key != key) continue;
-
-                            RowId left_idx = cur->value;
-
-                            for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
-                                auto [col_idx, _dt] = output_attrs[attr];
-                                value_t val;
-
-                                if (col_idx < left.size()) {
-                                    val = value_at(left[col_idx], left_idx);
-                                } else {
-                                    val = value_at(right[col_idx - left.size()], right_idx);
+            {
+                std::atomic<size_t> next_idx{0};
+                const size_t chunk_size = 512;
+                auto probe_worker = [&](size_t tid) {
+                    auto& out = locals[tid];
+                    while (true) {
+                        size_t my_idx = next_idx.fetch_add(chunk_size);
+                        if (my_idx >= probe_n) break;
+                        size_t end = std::min(my_idx + chunk_size, probe_n);
+                        for (RowId right_idx = my_idx; right_idx < end; ++right_idx) {
+                            const auto& value = value_at(probe_col, right_idx);
+                            if (value.type == VALUE_INT32) {
+                                T key = value.data.int32;
+                                auto [b, e] = hash_table.bucket_range(key);
+                                if (!b && !e) continue;
+                                for (const auto* cur = b; cur != e; ++cur) {
+                                    if (cur->key != key) continue;
+                                    RowId left_idx = cur->value;
+                                    for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
+                                        auto [col_idx, _dt] = output_attrs[attr];
+                                        value_t val;
+                                        if (col_idx < left.size()) {
+                                            val = value_at(left[col_idx], left_idx);
+                                        } else {
+                                            val = value_at(right[col_idx - left.size()], right_idx);
+                                        }
+                                        out[attr].push_value(val);
+                                    }
                                 }
-
-                                out[attr].push_value(val);
+                            } else if (value.type != VALUE_NULL) {
+                                throw std::runtime_error("wrong type of field");
                             }
                         }
-                    } else if (value.type != VALUE_NULL) {
-                        throw std::runtime_error("wrong type of field");
                     }
+                };
+                std::vector<std::thread> threads;
+                threads.reserve(num_threads);
+                for (size_t tid = 0; tid < num_threads; ++tid) {
+                    threads.emplace_back(probe_worker, tid);
                 }
-            };
-
-            std::vector<std::thread> threads;
-            threads.reserve(num_threads);
-            for (size_t tid = 0; tid < num_threads; ++tid) {
-                threads.emplace_back(probe_worker, tid);
+                for (auto& th : threads) th.join();
             }
-            for (auto& th : threads) th.join();
 
             // Merge locals -> results in tid order 
             for (size_t tid = 0; tid < num_threads; ++tid) {
@@ -172,50 +171,48 @@ struct JoinAlgorithm {
                 }
             }
 
-            auto probe_worker = [&](size_t tid) {
-                const size_t begin = (probe_n * tid) / num_threads;
-                const size_t end   = (probe_n * (tid + 1)) / num_threads;
-                auto& out = locals[tid];
-
-                for (RowId left_idx = begin; left_idx < end; ++left_idx) {
-                    const auto& value = value_at(probe_col, left_idx);
-
-                    if (value.type == VALUE_INT32) {
-                        T key = value.data.int32;
-
-                        auto [b, e] = hash_table.bucket_range(key);
-                        if (!b && !e) continue;
-
-                        for (const auto* cur = b; cur != e; ++cur) {
-                            if (cur->key != key) continue;
-
-                            RowId right_idx = cur->value;
-
-                            for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
-                                auto [col_idx, _dt] = output_attrs[attr];
-                                value_t val;
-
-                                if (col_idx < left.size()) {
-                                    val = value_at(left[col_idx], left_idx);
-                                } else {
-                                    val = value_at(right[col_idx - left.size()], right_idx);
+            {
+                std::atomic<size_t> next_idx{0};
+                const size_t chunk_size = 512;
+                auto probe_worker = [&](size_t tid) {
+                    auto& out = locals[tid];
+                    while (true) {
+                        size_t my_idx = next_idx.fetch_add(chunk_size);
+                        if (my_idx >= probe_n) break;
+                        size_t end = std::min(my_idx + chunk_size, probe_n);
+                        for (RowId left_idx = my_idx; left_idx < end; ++left_idx) {
+                            const auto& value = value_at(probe_col, left_idx);
+                            if (value.type == VALUE_INT32) {
+                                T key = value.data.int32;
+                                auto [b, e] = hash_table.bucket_range(key);
+                                if (!b && !e) continue;
+                                for (const auto* cur = b; cur != e; ++cur) {
+                                    if (cur->key != key) continue;
+                                    RowId right_idx = cur->value;
+                                    for (int attr = 0; attr < static_cast<int>(output_attrs.size()); ++attr) {
+                                        auto [col_idx, _dt] = output_attrs[attr];
+                                        value_t val;
+                                        if (col_idx < left.size()) {
+                                            val = value_at(left[col_idx], left_idx);
+                                        } else {
+                                            val = value_at(right[col_idx - left.size()], right_idx);
+                                        }
+                                        out[attr].push_value(val);
+                                    }
                                 }
-
-                                out[attr].push_value(val);
+                            } else if (value.type != VALUE_NULL) {
+                                throw std::runtime_error("wrong type of field");
                             }
                         }
-                    } else if (value.type != VALUE_NULL) {
-                        throw std::runtime_error("wrong type of field");
                     }
+                };
+                std::vector<std::thread> threads;
+                threads.reserve(num_threads);
+                for (size_t tid = 0; tid < num_threads; ++tid) {
+                    threads.emplace_back(probe_worker, tid);
                 }
-            };
-
-            std::vector<std::thread> threads;
-            threads.reserve(num_threads);
-            for (size_t tid = 0; tid < num_threads; ++tid) {
-                threads.emplace_back(probe_worker, tid);
+                for (auto& th : threads) th.join();
             }
-            for (auto& th : threads) th.join();
 
             // Merge locals -> results in tid order 
             for (size_t tid = 0; tid < num_threads; ++tid) {
