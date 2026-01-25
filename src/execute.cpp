@@ -56,7 +56,6 @@ struct JoinAlgorithm {
             const auto& build_col = left[left_col];
             const auto& probe_col = right[right_col];
 
-            // -------- Build side materialization --------
             std::vector<std::pair<T, RowId>> build_tuples;
             build_tuples.reserve(column_size(build_col));
 
@@ -70,14 +69,15 @@ struct JoinAlgorithm {
                 }
             }
 
-            // -------- Parallel build of hashtable --------
+            // Parallel build of hashtable 
             const size_t build_threads = choose_threads(build_tuples.size());
             auto hash_table = Unchained<T, RowId>::build_parallel(build_tuples, build_threads);
 
-            // -------- Parallel probe + thread-local materialization --------
+            // Parallel probe
             const size_t probe_n = column_size(probe_col);
             const size_t num_threads = choose_threads(probe_n);
 
+            // Each thread works locally to avoid locks
             std::vector<ExecuteResult> locals(num_threads);
             for (size_t tid = 0; tid < num_threads; ++tid) {
                 locals[tid].reserve(output_attrs.size());
@@ -86,7 +86,7 @@ struct JoinAlgorithm {
                 }
             }
 
-            auto probe_worker = [&](size_t tid) {
+            auto probe_worker = [&](size_t tid) { // Each thread probes its own partition
                 const size_t begin = (probe_n * tid) / num_threads;
                 const size_t end   = (probe_n * (tid + 1)) / num_threads;
                 auto& out = locals[tid];
@@ -131,7 +131,7 @@ struct JoinAlgorithm {
             }
             for (auto& th : threads) th.join();
 
-            // Merge locals -> results in tid order 
+            // Merge local results 
             for (size_t tid = 0; tid < num_threads; ++tid) {
                 for (size_t c = 0; c < results.size(); ++c) {
                     append_column(results[c], locals[tid][c]);
@@ -142,7 +142,6 @@ struct JoinAlgorithm {
             const auto& build_col = right[right_col];
             const auto& probe_col = left[left_col];
 
-            // -------- Build side materialization --------
             std::vector<std::pair<T, RowId>> build_tuples;
             build_tuples.reserve(column_size(build_col));
 
@@ -156,11 +155,9 @@ struct JoinAlgorithm {
                 }
             }
 
-            // -------- Parallel build of hashtable --------
             const size_t build_threads = choose_threads(build_tuples.size());
             auto hash_table = Unchained<T, RowId>::build_parallel(build_tuples, build_threads);
 
-            // -------- Parallel probe + thread-local materialization --------
             const size_t probe_n = column_size(probe_col);
             const size_t num_threads = choose_threads(probe_n);
 

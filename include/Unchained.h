@@ -26,7 +26,6 @@ public:
         const std::size_t n = input.size();
         if (n == 0) return table;
 
-        // ---------- same sizing logic as your build() ----------
         const std::size_t target_bucket_size = 8;
         std::size_t slots = 1;
         while (slots < (n / target_bucket_size) && slots < (1ull << 20)) {
@@ -38,8 +37,8 @@ public:
         std::size_t prefix_bits = 0;
         while ((1ull << prefix_bits) < slots) ++prefix_bits;
 
-        table.shift = 64 - prefix_bits;          // slot = hash >> shift
-        const std::size_t k = prefix_bits;       // slots = 2^k
+        table.shift = 64 - prefix_bits; // slot = hash >> shift
+        const std::size_t k = prefix_bits; // slots = 2^k
 
         if (num_threads == 0) num_threads = 1;
         num_threads = std::min<std::size_t>(num_threads, n == 0 ? 1 : n);
@@ -50,15 +49,15 @@ public:
             return p;
         };
 
-        // P: power-of-two partitions, not more than slots
+        // P = power of two partitions, no more than slots
         std::size_t P = floor_pow2(num_threads);
         if (P == 0) P = 1;
         if (P > slots) P = slots;
 
         std::size_t part_bits = 0;
-        while ((1ull << part_bits) < P) ++part_bits;
+        while ((1ull << part_bits) < P) ++part_bits; // bits required to count partitions
 
-        // ---------- chunk structures (slab-like) ----------
+        // Chunk structureds
         struct Chunk {
             Node* data;
             std::size_t cap;
@@ -88,7 +87,7 @@ public:
         std::vector<ThreadLocal> tls(num_threads);
         for (auto& t : tls) t.parts.resize(P);
 
-        // ---------- PHASE 1: parallel collect into thread-local partitions ----------
+        // PHASE 1: parallel collect into thread-local partitions
         auto collect_worker = [&](std::size_t tid) {
             const std::size_t begin = (n * tid) / num_threads;
             const std::size_t end   = (n * (tid + 1)) / num_threads;
@@ -99,7 +98,7 @@ public:
                 node.value = input[i].second;
                 node.hash = H(node.key);
 
-                // partition from high bits of hash (as in the pdf)
+                // partition from high bits of hash 
                 std::size_t p = node.hash >> (64 - part_bits);
                 if (p >= P) p = P - 1;
 
@@ -125,7 +124,7 @@ public:
         for (auto& th : threads) th.join();
         threads.clear();
 
-        // ---------- compute global partition offsets (prevCount idea) ----------
+        // Calculate partition offsets
         std::vector<std::size_t> part_counts(P, 0);
         for (std::size_t p = 0; p < P; ++p) {
             std::size_t sum = 0;
@@ -136,21 +135,18 @@ public:
         std::vector<std::size_t> part_offsets(P + 1, 0);
         for (std::size_t p = 0; p < P; ++p) part_offsets[p + 1] = part_offsets[p] + part_counts[p];
 
-        // final contiguous storage + directory
+        // Final contiguous storage and directory
         table.nodes.resize(n);
         table.directory.resize(slots + 1);
         std::vector<std::uint16_t> filters(slots, 0);
 
-        // ---------- PHASE 2: one worker per partition (count + prefix + scatter) ----------
+        // PHASE 2: one worker per partition 
         auto build_partition = [&](std::size_t p) {
-            // slot range for this partition (matches the pdf formula)
-            // start = (p * slots) / P, end = ((p + 1) * slots) / P
             const std::size_t start_slot = (p * slots) / P;
             const std::size_t end_slot   = ((p + 1) * slots) / P;
             const std::size_t range = end_slot - start_slot;
 
-            // Merge chunk lists for partition p across all threads (zero copy)
-            // IMPORTANT: Move ownership (detach lists) to avoid double-free during cleanup.
+            // Merge chunk lists for partition p across all threads
             Chunk* merged = nullptr;
             Chunk* merged_tail = nullptr;
 
@@ -161,7 +157,6 @@ public:
                 Chunk* h = pl.head;
                 Chunk* t = pl.tail;
 
-                // Detach from TLS (ownership transfers to this worker)
                 pl.head = nullptr;
                 pl.tail = nullptr;
                 pl.total = 0;
@@ -174,18 +169,15 @@ public:
                     merged_tail = t;
                 }
             }
-
-            // counts per slot in this partition range
             std::vector<std::size_t> counts(range, 0);
 
-            // counting + bloom/tag
+            // counting and bloom/tag
             for (Chunk* c = merged; c; c = c->next) {
                 for (std::size_t i = 0; i < c->size; ++i) {
                     const Node& node = c->data[i];
                     std::size_t slot = node.hash >> table.shift;
                     if (slot >= slots) slot = slots - 1;
 
-                    // Fail fast if mapping is wrong (never silently drop tuples)
                     if (slot < start_slot || slot >= end_slot) {
                         throw std::runtime_error("partition/slot mismatch in counting");
                     }
@@ -209,7 +201,6 @@ public:
                 table.directory[slot] = Entry::make(ptr_start, filters[slot]);
             }
 
-            // scatter tuples into final contiguous storage
             std::vector<std::size_t> current = offsets;
 
             for (Chunk* c = merged; c; c = c->next) {
@@ -228,7 +219,6 @@ public:
                 }
             }
 
-            // Free merged chunk list here (single owner)
             for (Chunk* c = merged; c;) {
                 Chunk* nxt = c->next;
                 ::operator delete(c->data);
