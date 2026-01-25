@@ -99,8 +99,8 @@ struct JoinAlgorithm {
                         for (RowId right_idx = my_idx; right_idx < end; ++right_idx) {
                             const auto& value = value_at(probe_col, right_idx);
 
-                            if (value.type == VALUE_INT32) {
-                                T key = value.data.int32;
+                            if (value.get_type() == VALUE_INT32) {
+                                T key = value.get_int32();
 
                                 auto [b, e] = hash_table.bucket_range(key);
                                 if (!b && !e) continue;
@@ -123,7 +123,7 @@ struct JoinAlgorithm {
                                     }
 
                                 }
-                            } else if (value.type != VALUE_NULL) {
+                            } else if (value.get_type() != VALUE_NULL) {
                                 throw std::runtime_error("wrong type of field");
                             }
                         }
@@ -187,8 +187,8 @@ struct JoinAlgorithm {
                         for (RowId left_idx = my_idx; left_idx < end; ++left_idx) {
                             const auto& value = value_at(probe_col, left_idx);
 
-                            if (value.type == VALUE_INT32) {
-                                T key = value.data.int32;
+                            if (value.get_type() == VALUE_INT32) {
+                                T key = value.get_int32();
 
                                 auto [b, e] = hash_table.bucket_range(key);
                                 if (!b && !e) continue;
@@ -210,7 +210,7 @@ struct JoinAlgorithm {
                                     }
                                 }
                                 
-                            } else if (value.type != VALUE_NULL) {
+                            } else if (value.get_type() != VALUE_NULL) {
                                 throw std::runtime_error("wrong type of field");
                             }
                         }
