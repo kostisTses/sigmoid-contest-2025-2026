@@ -32,12 +32,8 @@ struct column_t {
     
     value_t get_value(size_t idx) const {
         if (no_null) {
-            value_t result;
-            result.type = VALUE_INT32;
-            result.data.int32 = full_columns[idx];
-            return result;
+            return value_t::set_as_int32(full_columns[idx]);
         }
-        
         size_t values_per_page = PAGE_SIZE / sizeof(value_t);
         size_t page_idx = idx / values_per_page;
         size_t offset_in_page = idx % values_per_page;

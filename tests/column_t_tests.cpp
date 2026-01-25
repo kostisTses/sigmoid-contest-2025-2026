@@ -8,16 +8,14 @@ TEST_CASE("column-push-get", "[column_t]") {
     column_t col(DataType::INT32);
 
     for (int32_t i = 0; i < 10; ++i) {
-        value_t val;
-        val.type = VALUE_INT32;
-        val.data.int32 = i * 100;
+        value_t val = value_t::set_as_int32(i * 100);
         col.push_value(val);
     }
 
     for (int32_t i = 0; i < 10; ++i) {
         const value_t& retrieved = col.get_value(i);
-        REQUIRE(retrieved.type == VALUE_INT32);
-        REQUIRE(retrieved.data.int32 == i * 100);
+        REQUIRE(retrieved.get_type() == VALUE_INT32);
+        REQUIRE(retrieved.get_int32() == i * 100);
     }
 }
 
@@ -28,17 +26,14 @@ TEST_CASE("column-size", "[column_t]") {
     REQUIRE(column_size(col) == 0);
 
     for (int i = 0; i < 5; ++i) {
-        value_t val;
-        val.type = VALUE_INT32;
-        val.data.int32 = i;
+        value_t val = value_t::set_as_int32(i);
         col.push_value(val);
     }
     
     REQUIRE(column_size(col) == 5);
 
     for (int i = 0; i < 5; ++i) {
-        value_t val;
-        val.type = VALUE_NULL;
+        value_t val = value_t::set_null();
         col.push_value(val);
     }
 
@@ -53,10 +48,9 @@ TEST_CASE("value-at", "[column_t]") {
     for (int i = 0; i < 8; ++i) {
         value_t val;
         if (i % 2 == 0) {
-            val.type = VALUE_INT32;
-            val.data.int32 = i * 1000;
+            val = value_t::set_as_int32(i * 1000);
         } else {
-            val.type = VALUE_NULL;
+            val = value_t::set_null();
         }
         col.push_value(val);
     }
@@ -64,10 +58,10 @@ TEST_CASE("value-at", "[column_t]") {
     for (int i = 0; i < 8; ++i) {
         const value_t& val = value_at(col, i);
         if (i % 2 == 0) {
-            REQUIRE(val.type == VALUE_INT32);
-            REQUIRE(val.data.int32 == i * 1000);
+            REQUIRE(val.get_type() == VALUE_INT32);
+            REQUIRE(val.get_int32() == i * 1000);
         } else {
-            REQUIRE(val.type == VALUE_NULL);
+            REQUIRE(val.get_type() == VALUE_NULL);
         }
     }
 }
@@ -78,9 +72,7 @@ TEST_CASE("column-varchar", "[column_t]") {
     column_t col(DataType::VARCHAR);
 
     for (uint16_t i = 0; i < 5; ++i) {
-        value_t val;
-        val.type = VALUE_VARCHAR;
-        val.data.str_idx = varchar_idx(0, 1, 2, i);
+        value_t val = value_t::set_as_varchar(0, 1, 2, i);
         col.push_value(val);
     }
 
@@ -88,9 +80,9 @@ TEST_CASE("column-varchar", "[column_t]") {
 
     for (uint16_t i = 0; i < 5; ++i) {
         const value_t& val = value_at(col, i);
-        REQUIRE(val.type == VALUE_VARCHAR);
-        REQUIRE(val.data.str_idx.get_row_in_page() == i);
-        REQUIRE(val.data.str_idx.get_table_id() == 0);
+        REQUIRE(val.get_type() == VALUE_VARCHAR);
+        REQUIRE(val.get_varchar_row_in_page() == i);
+        REQUIRE(val.get_varchar_table_id() == 0);
     }
 
 }
@@ -103,9 +95,7 @@ TEST_CASE("column-pagination", "[column_t]") {
 
     size_t total_values = values_per_page * 2 + 10;
     for (size_t i = 0; i < total_values; ++i) {
-        value_t val;
-        val.type = VALUE_INT32;
-        val.data.int32 = static_cast<int32_t>(i);
+        value_t val = value_t::set_as_int32(static_cast<int32_t>(i));
         col.push_value(val);
     }
 
@@ -114,7 +104,7 @@ TEST_CASE("column-pagination", "[column_t]") {
 
     for (size_t i = 0; i < total_values; ++i) {
         const value_t& val = value_at(col, i);
-        REQUIRE(val.type == VALUE_INT32);
-        REQUIRE(val.data.int32 == static_cast<int32_t>(i));
+        REQUIRE(val.get_type() == VALUE_INT32);
+        REQUIRE(val.get_int32() == static_cast<int32_t>(i));
     }
 }

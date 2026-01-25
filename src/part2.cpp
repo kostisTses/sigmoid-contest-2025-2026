@@ -68,13 +68,10 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
                     
                     for (uint16_t i = 0; i < num_rows; ++i) {
                         if (get_bitmap2(bitmap, i)) {
-                            value_t val;
-                            val.type = VALUE_INT32;
-                            val.data.int32 = data_begin[data_idx++];
+                            value_t val = value_t::set_as_int32(data_begin[data_idx++]);
                             output_column.push_value(val);
                         } else {
-                            value_t val;
-                            val.type = VALUE_NULL;
+                            value_t val = value_t::set_null();
                             output_column.push_value(val);
                         }
                     }
@@ -83,9 +80,7 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
                 case DataType::VARCHAR: {
                     auto num_rows = *reinterpret_cast<uint16_t*>(page);
                     if (num_rows == 0xffff) {
-                        value_t val;
-                        val.type = VALUE_VARCHAR;
-                        val.data.str_idx = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
+                        value_t val = value_t::set_as_varchar(table_id, static_cast<uint16_t>(in_col_idx), page_idx, 0);
                         output_column.push_value(val);
                     } else if (num_rows == 0xfffe) {
                         // skip
@@ -94,10 +89,9 @@ std::vector<column_t> column_t_scan(const ColumnarTable& table,
                         for (uint16_t i = 0; i < num_rows; ++i) {
                             value_t val;
                             if (get_bitmap2(bitmap, i)) {
-                                val.type = VALUE_VARCHAR;
-                                val.data.str_idx = varchar_idx(table_id, static_cast<uint16_t>(in_col_idx), page_idx, i);
+                                val = value_t::set_as_varchar(table_id, static_cast<uint16_t>(in_col_idx), page_idx, i);
                             } else {
-                                val.type = VALUE_NULL;
+                                val = value_t::set_null();
                             }
                             output_column.push_value(val);
                         }
@@ -148,22 +142,22 @@ ColumnarTable column_t_to_columnar(const std::vector<column_t>& columns,
             
             for (size_t i = 0; i < col.num_values; ++i) {
                 const auto& v = col.get_value(i);
-                    if (v.type == VALUE_INT32) {
-                        if (4 + (data.size() + 1) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
-                            save_page();
-                        }
-                        set_bitmap2(bitmap, num_rows);
-                        data.emplace_back(v.data.int32);
-                        ++num_rows;
-                    } else if  (v.type == VALUE_NULL) {
-                        if (4 + (data.size()) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
-                            save_page();
-                        }
-                        unset_bitmap2(bitmap, num_rows);
-                        ++num_rows;
-                    } else {
-                        throw std::runtime_error("INT32 column has non-int or non-null value_t");
+                if (v.get_type() == VALUE_INT32) {
+                    if (4 + (data.size() + 1) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
+                        save_page();
                     }
+                    set_bitmap2(bitmap, num_rows);
+                    data.emplace_back(v.get_int32());
+                    ++num_rows;
+                } else if  (v.get_type() == VALUE_NULL) {
+                    if (4 + (data.size()) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
+                        save_page();
+                    }
+                    unset_bitmap2(bitmap, num_rows);
+                    ++num_rows;
+                } else {
+                    throw std::runtime_error("INT32 column has non-int or non-null value_t");
+                }
             }
             if (num_rows != 0) {
                 save_page();
@@ -212,8 +206,8 @@ ColumnarTable column_t_to_columnar(const std::vector<column_t>& columns,
             
             for (size_t i = 0; i < col.num_values; ++i) {
                 const auto& v = col.get_value(i);
-                if (v.type == VALUE_VARCHAR) {
-                    uint16_t table_id = v.data.str_idx.get_table_id();
+                if (v.get_type() == VALUE_VARCHAR) {
+                    uint16_t table_id = v.get_varchar_table_id();
                     std::string str = materialize_str(inputs[table_id], v);
                     if (str.size() > PAGE_SIZE - 7) {
                         if (num_rows > 0) {
@@ -231,7 +225,7 @@ ColumnarTable column_t_to_columnar(const std::vector<column_t>& columns,
                         offsets.emplace_back(data.size());
                         ++num_rows;
                     }
-                } else if (v.type == VALUE_NULL) {
+                } else if (v.get_type() == VALUE_NULL) {
                     if (4 + offsets.size() * 2 + data.size() + (num_rows / 8 + 1) > PAGE_SIZE) {
                         save_page();
                     }
